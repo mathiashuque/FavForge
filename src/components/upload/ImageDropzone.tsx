@@ -2,12 +2,14 @@
 
 import { useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from "react";
 import { isAcceptedImage } from "@/lib/image/file-validation";
+import type { Dictionary } from "@/lib/i18n/dictionaries";
 
 type ImageDropzoneProps = {
   onFileSelect: (file: File) => void;
+  dictionary: Dictionary["upload"];
 };
 
-export function ImageDropzone({ onFileSelect }: ImageDropzoneProps) {
+export function ImageDropzone({ onFileSelect, dictionary }: ImageDropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -16,7 +18,7 @@ export function ImageDropzone({ onFileSelect }: ImageDropzoneProps) {
     if (!file) return;
 
     if (!isAcceptedImage(file)) {
-      setError("Choose a PNG, JPEG, or SVG file.");
+      setError(dictionary.invalidType);
       return;
     }
 
@@ -47,7 +49,7 @@ export function ImageDropzone({ onFileSelect }: ImageDropzoneProps) {
       <div
         role="button"
         tabIndex={0}
-        aria-label="Choose a logo file or drop one here"
+        aria-label={dictionary.ariaLabel}
         aria-describedby={error ? "upload-formats upload-error" : "upload-formats"}
         onClick={() => inputRef.current?.click()}
         onKeyDown={handleKeyDown}
@@ -66,9 +68,9 @@ export function ImageDropzone({ onFileSelect }: ImageDropzoneProps) {
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
           </svg>
         </div>
-        <p className="text-xl font-semibold tracking-tight text-zinc-950">{isDragging ? "Drop it to get started" : "Drop your logo here"}</p>
-        <p className="mt-2 text-sm text-zinc-500">or <span className="font-medium text-zinc-900 underline decoration-zinc-300 underline-offset-4">choose a file</span></p>
-        <p id="upload-formats" className="mt-5 font-mono text-xs text-zinc-400">PNG, JPEG or SVG</p>
+        <p className="text-xl font-semibold tracking-tight text-zinc-950">{isDragging ? dictionary.draggingTitle : dictionary.idleTitle}</p>
+        <p className="mt-2 text-sm text-zinc-500"><span className="font-medium text-zinc-900 underline decoration-zinc-300 underline-offset-4">{dictionary.chooseFile}</span></p>
+        <p id="upload-formats" className="mt-5 font-mono text-xs text-zinc-400">{dictionary.formats}</p>
         <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/svg+xml" onChange={handleInputChange} className="sr-only" tabIndex={-1} />
       </div>
       {error && <p id="upload-error" role="alert" className="mt-3 text-sm font-medium text-red-700">{error}</p>}

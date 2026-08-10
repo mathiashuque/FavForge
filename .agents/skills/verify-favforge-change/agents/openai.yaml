@@ -1,0 +1,4 @@
+interface:
+  display_name: "Verify FavForge Change"
+  short_description: "Run scoped FavForge quality checks"
+  default_prompt: "Use $verify-favforge-change to validate the current FavForge changes."

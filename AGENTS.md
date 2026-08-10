@@ -1,0 +1,72 @@
+# FavForge agent guide
+
+This file is the canonical project instruction set for coding agents. Keep it concise, current, and tool-neutral.
+
+## Sources of truth
+
+- Read `idea.md` for product intent, architecture, API contracts, Vercel constraints, and roadmap.
+- Read `README.md` for the currently implemented feature set and local setup.
+- Read `package.json` for available commands. Do not assume a test command or tool exists.
+- Treat current code and tests as the implementation truth. If they conflict with product intent, call out the discrepancy instead of silently choosing one.
+
+## Working approach
+
+- Inspect the relevant code before proposing or making changes.
+- Preserve unrelated user changes and keep each change focused on the request.
+- Implement the smallest complete product slice; avoid speculative layers, empty placeholder files, and unused dependencies.
+- Do not add a production dependency unless the requested feature needs it. Prefer platform and browser APIs when they are adequate.
+- Update `README.md` or `idea.md` when a change alters current capabilities, public API behavior, architecture, limits, or roadmap decisions.
+
+## Architecture
+
+- Use Next.js App Router under `src/app`; do not introduce the Pages Router.
+- Keep user-facing routes locale-prefixed (`/en`, `/es`) and place translated copy in the typed dictionaries under `src/lib/i18n`; do not hard-code interface copy in components.
+- Prefer React Server Components. Add `"use client"` only at the narrowest boundary that needs state, effects, event handlers, or browser APIs.
+- Keep route handlers under `src/app/api/v1` thin. Put validation, image processing, export profiles, and archive logic in `src/lib` without React dependencies.
+- The frontend may use local browser transformations for instant previews, but the API owns authoritative generation and export output.
+- Treat `/api/v1/*` as a public, versioned contract. Use consistent JSON errors and correct HTTP status and content types.
+- Run image processing in the Node.js runtime for Vercel compatibility with native tooling such as `sharp`; do not move it to the Edge runtime.
+- Keep generation stateless and synchronous until measured limits prove a need for storage, jobs, or workers.
+- Keep direct uploads at or below the documented 4 MB product limit. Validate limits in both the browser and API.
+
+## TypeScript and React
+
+- Keep TypeScript strict and avoid `any`, unsafe casts, and non-null assertions unless the invariant is proven locally.
+- Share domain types deliberately; do not couple API or image-processing modules to component props.
+- Keep state close to the interaction that owns it. Do not add a state library without a demonstrated cross-tree need.
+- Clean up object URLs, timers, subscriptions, streams, and other resources.
+- Avoid effects for values that can be derived during render.
+
+## UI and accessibility
+
+- Keep the interface minimal, responsive, and focused on the tool.
+- Use semantic HTML, explicit labels, keyboard-operable controls, visible focus states, and useful error messages.
+- Drag-and-drop must always have a keyboard-accessible file picker alternative.
+- Check layouts at narrow mobile and desktop widths after meaningful UI changes.
+- Use Tailwind utilities for component styling; reserve `globals.css` for truly global rules and shared primitives that utilities cannot express cleanly.
+- Use Motion for stateful transitions and effects that benefit from orchestration; keep simple hover/color effects in CSS and respect reduced-motion preferences.
+
+## API and image safety
+
+- Treat filenames, MIME types, settings, URLs, SVG content, and image bytes as untrusted input.
+- Validate file signatures, decoded dimensions, pixel count, request size, and processing bounds on the server.
+- Never inject an uploaded SVG into application HTML.
+- Do not log uploaded image content or expose internal processing errors to clients.
+- For the future website checker, allow only public HTTP/HTTPS destinations and revalidate every redirect to prevent SSRF.
+
+## Verification
+
+Choose checks in proportion to the change, and fix failures before handing off:
+
+- Documentation-only: `git diff --check`
+- TypeScript or UI code: `npm run lint` and `npm run typecheck`
+- Routes, dependencies, configuration, or production behavior: also run `npm run build`
+- Tests: run the relevant suite when test tooling exists; do not invent or skip a claimed command
+
+Manually review changed UI for keyboard access, object URL cleanup, client-component boundaries, and mobile layout. Review API changes for validation, status codes, response types, resource cleanup, and Vercel constraints.
+
+## Project skills
+
+- Use `write-favforge-feature-prompt` to turn a product request or roadmap item into a clean-context implementation brief under `prompts/`.
+- Use `implement-favforge-feature` for editor, preview, API, processing, export, checker, or integration work.
+- Use `verify-favforge-change` for pre-handoff validation, CI failures, or review of a local change.
