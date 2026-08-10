@@ -62,6 +62,7 @@ Choose checks in proportion to the change, and fix failures before handing off:
 - TypeScript or UI code: `npm run lint` and `npm run typecheck`
 - Routes, dependencies, configuration, or production behavior: also run `npm run build`
 - Tests: run the relevant suite when test tooling exists; do not invent or skip a claimed command
+- Browser-visible flows (upload, editor controls, generation, downloads, locale routing): also run `npm run test:e2e` (Playwright; installs its own production build and server) when browsers are available; disclose explicitly if they are not
 
 Manually review changed UI for keyboard access, object URL cleanup, client-component boundaries, and mobile layout. Review API changes for validation, status codes, response types, resource cleanup, and Vercel constraints.
 

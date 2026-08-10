@@ -19,6 +19,7 @@ export type Dictionary = {
     chooseFile: string;
     formats: string;
     invalidType: string;
+    tooLarge: string;
   };
   editor: {
     sectionLabel: string;
@@ -34,9 +35,27 @@ export type Dictionary = {
     backgroundColor: string;
     transparent: string;
     generate: string;
+    generating: string;
     exportNote: string;
     liveOutput: string;
     previews: string;
+  };
+  generation: {
+    pendingAnnouncement: string;
+    readyHeading: string;
+    downloadAgain: string;
+    filesHeading: string;
+    readmeNote: string;
+    errors: {
+      FILE_TOO_LARGE: string;
+      UNSUPPORTED_IMAGE_TYPE: string;
+      UNPROCESSABLE_IMAGE: string;
+      OUTPUT_TOO_LARGE: string;
+      INTERNAL_ERROR: string;
+      genericApi: string;
+      network: string;
+      invalidResponse: string;
+    };
   };
   previews: {
     browserTab: string;
@@ -81,8 +100,9 @@ const dictionaries: Record<Locale, Dictionary> = {
       idleTitle: "Drop your logo here",
       draggingTitle: "Drop it to get started",
       chooseFile: "or choose a file",
-      formats: "PNG, JPEG or SVG",
+      formats: "PNG, JPEG or SVG, up to 4 MB",
       invalidType: "Choose a PNG, JPEG, or SVG file.",
+      tooLarge: "Choose a file smaller than 4 MB.",
     },
     editor: {
       sectionLabel: "Favicon editor",
@@ -98,9 +118,27 @@ const dictionaries: Record<Locale, Dictionary> = {
       backgroundColor: "Background color",
       transparent: "Transparent background",
       generate: "Generate favicon package",
+      generating: "Generating…",
       exportNote: "Next.js export support coming next.",
       liveOutput: "Live output",
       previews: "Previews",
+    },
+    generation: {
+      pendingAnnouncement: "Generating your favicon package…",
+      readyHeading: "Package ready",
+      downloadAgain: "Download again",
+      filesHeading: "Included files",
+      readmeNote: "See the included README.md for exact placement and manifest setup.",
+      errors: {
+        FILE_TOO_LARGE: "Your source image exceeds the 4 MB limit.",
+        UNSUPPORTED_IMAGE_TYPE: "Use a PNG, JPEG, or SVG source image.",
+        UNPROCESSABLE_IMAGE: "This image could not be processed safely. Try another source.",
+        OUTPUT_TOO_LARGE: "The resulting package exceeded the supported download size. Try simpler artwork or another source.",
+        INTERNAL_ERROR: "Generation failed on the server. Please retry.",
+        genericApi: "The generation request was invalid. Review your source and settings.",
+        network: "FavForge could not reach the generation service. Check your connection and retry.",
+        invalidResponse: "FavForge received an invalid response. Please retry.",
+      },
     },
     previews: {
       browserTab: "Browser tab",
@@ -143,8 +181,9 @@ const dictionaries: Record<Locale, Dictionary> = {
       idleTitle: "Suelta tu logo aquí",
       draggingTitle: "Suéltalo para comenzar",
       chooseFile: "o elige un archivo",
-      formats: "PNG, JPEG o SVG",
+      formats: "PNG, JPEG o SVG, hasta 4 MB",
       invalidType: "Elige un archivo PNG, JPEG o SVG.",
+      tooLarge: "Elige un archivo de menos de 4 MB.",
     },
     editor: {
       sectionLabel: "Editor de favicon",
@@ -160,9 +199,27 @@ const dictionaries: Record<Locale, Dictionary> = {
       backgroundColor: "Color de fondo",
       transparent: "Fondo transparente",
       generate: "Generar paquete de favicons",
+      generating: "Generando…",
       exportNote: "La exportación para Next.js llegará próximamente.",
       liveOutput: "Resultado en vivo",
       previews: "Previsualizaciones",
+    },
+    generation: {
+      pendingAnnouncement: "Generando tu paquete de favicons…",
+      readyHeading: "Paquete listo",
+      downloadAgain: "Descargar de nuevo",
+      filesHeading: "Archivos incluidos",
+      readmeNote: "Consulta el README.md incluido para la ubicación exacta y la configuración del manifest.",
+      errors: {
+        FILE_TOO_LARGE: "Tu imagen de origen supera el límite de 4 MB.",
+        UNSUPPORTED_IMAGE_TYPE: "Usa una imagen de origen PNG, JPEG o SVG.",
+        UNPROCESSABLE_IMAGE: "Esta imagen no se pudo procesar de forma segura. Prueba con otra imagen de origen.",
+        OUTPUT_TOO_LARGE: "El paquete resultante superó el tamaño de descarga admitido. Prueba con un diseño más simple u otra imagen.",
+        INTERNAL_ERROR: "La generación falló en el servidor. Vuelve a intentarlo.",
+        genericApi: "La solicitud de generación no es válida. Revisa tu imagen de origen y la configuración.",
+        network: "FavForge no pudo conectarse al servicio de generación. Revisa tu conexión e inténtalo de nuevo.",
+        invalidResponse: "FavForge recibió una respuesta no válida. Vuelve a intentarlo.",
+      },
     },
     previews: {
       browserTab: "Pestaña del navegador",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from "react";
-import { isAcceptedImage } from "@/lib/image/file-validation";
+import { validateImageFile } from "@/lib/image/file-validation";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 
 type ImageDropzoneProps = {
@@ -17,8 +17,13 @@ export function ImageDropzone({ onFileSelect, dictionary }: ImageDropzoneProps) 
   function selectFile(file: File | undefined) {
     if (!file) return;
 
-    if (!isAcceptedImage(file)) {
+    const result = validateImageFile(file);
+    if (result.status === "unsupported-type") {
       setError(dictionary.invalidType);
+      return;
+    }
+    if (result.status === "too-large") {
+      setError(dictionary.tooLarge);
       return;
     }
 
