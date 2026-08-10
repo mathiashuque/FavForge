@@ -7,14 +7,14 @@ const copy = localeCopy.en;
 
 test.describe("keyboard upload and client validation", () => {
   test("keyboard-focused dropzone opens a file chooser and accepts a safe SVG", async ({ page }) => {
-    await page.goto("/en");
+    await page.goto(copy.generatorPath);
     await uploadViaKeyboard(page, svgFile());
 
     await expect(page.getByRole("button", { name: copy.editor.remove })).toBeVisible();
   });
 
   test("an unsupported file type shows a localized alert and does not enter the editor", async ({ page }) => {
-    await page.goto("/en");
+    await page.goto(copy.generatorPath);
     await uploadViaKeyboard(page, unsupportedFile());
 
     await expect(page.locator("#upload-error")).toHaveText(copy.invalidType);
@@ -22,7 +22,7 @@ test.describe("keyboard upload and client validation", () => {
   });
 
   test("a file one byte over the 4 MB limit shows a localized alert and does not enter the editor", async ({ page }) => {
-    await page.goto("/en");
+    await page.goto(copy.generatorPath);
     await uploadViaKeyboard(page, oversizedPngFile());
 
     await expect(page.locator("#upload-error")).toHaveText(copy.tooLarge);
@@ -30,7 +30,7 @@ test.describe("keyboard upload and client validation", () => {
   });
 
   test("a subsequent valid upload clears a prior validation alert", async ({ page }) => {
-    await page.goto("/en");
+    await page.goto(copy.generatorPath);
     await uploadViaKeyboard(page, unsupportedFile());
     await expect(page.locator("#upload-error")).toHaveText(copy.invalidType);
 

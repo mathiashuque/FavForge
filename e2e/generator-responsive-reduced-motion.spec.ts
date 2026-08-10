@@ -8,7 +8,7 @@ const copy = localeCopy.en;
 test.use({ viewport: { width: 375, height: 667 }, contextOptions: { reducedMotion: "reduce" } });
 
 test("upload and generation stay usable at a narrow mobile viewport with reduced motion", async ({ page }) => {
-  await page.goto("/en");
+  await page.goto(copy.generatorPath);
 
   const hasHorizontalOverflow = async () =>
     page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);

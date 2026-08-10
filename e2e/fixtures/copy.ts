@@ -1,10 +1,14 @@
 export type LocaleCopy = {
   locale: "en" | "es";
   htmlLang: string;
-  heroTitle: string;
+  landingPath: string;
+  generatorPath: string;
+  landingHeroTitle: string;
+  landingPrimaryCta: string;
   uploadAriaLabel: string;
   invalidType: string;
   tooLarge: string;
+  navigation: { home: string; openGenerator: string; english: string; spanish: string };
   editor: {
     remove: string;
     replace: string;
@@ -14,6 +18,9 @@ export type LocaleCopy = {
     transparent: string;
     generate: string;
     generating: string;
+  };
+  generator: {
+    title: string;
   };
   generation: {
     readyHeading: string;
@@ -28,10 +35,19 @@ export const localeCopy: Record<"en" | "es", LocaleCopy> = {
   en: {
     locale: "en",
     htmlLang: "en",
-    heroTitle: "Forge the perfect favicon.",
+    landingPath: "/",
+    generatorPath: "/generator",
+    landingHeroTitle: "One image in. A validated favicon package out.",
+    landingPrimaryCta: "Open the generator",
     uploadAriaLabel: "Choose a logo file or drop one here",
     invalidType: "Choose a PNG, JPEG, or SVG file.",
     tooLarge: "Choose a file smaller than 4 MB.",
+    navigation: {
+      home: "FavForge home",
+      openGenerator: "Open generator",
+      english: "English",
+      spanish: "Spanish",
+    },
     editor: {
       remove: "Remove",
       replace: "Replace",
@@ -41,6 +57,9 @@ export const localeCopy: Record<"en" | "es", LocaleCopy> = {
       transparent: "Transparent background",
       generate: "Generate favicon package",
       generating: "Generating…",
+    },
+    generator: {
+      title: "Build your favicon package",
     },
     generation: {
       readyHeading: "Package ready",
@@ -52,10 +71,19 @@ export const localeCopy: Record<"en" | "es", LocaleCopy> = {
   es: {
     locale: "es",
     htmlLang: "es",
-    heroTitle: "Forja el favicon perfecto.",
+    landingPath: "/es",
+    generatorPath: "/es/generator",
+    landingHeroTitle: "Una imagen. Un paquete de favicons validado.",
+    landingPrimaryCta: "Probar el generador",
     uploadAriaLabel: "Elige un archivo de logo o suéltalo aquí",
     invalidType: "Elige un archivo PNG, JPEG o SVG.",
     tooLarge: "Elige un archivo de menos de 4 MB.",
+    navigation: {
+      home: "Inicio de FavForge",
+      openGenerator: "Abrir el generador",
+      english: "Inglés",
+      spanish: "Español",
+    },
     editor: {
       remove: "Eliminar",
       replace: "Reemplazar",
@@ -65,6 +93,9 @@ export const localeCopy: Record<"en" | "es", LocaleCopy> = {
       transparent: "Fondo transparente",
       generate: "Generar paquete de favicons",
       generating: "Generando…",
+    },
+    generator: {
+      title: "Crea tu paquete de favicons",
     },
     generation: {
       readyHeading: "Paquete listo",

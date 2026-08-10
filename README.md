@@ -1,17 +1,28 @@
 # FavForge
 
-FavForge is a developer-focused favicon workspace for turning one source image into a polished, framework-ready favicon package. This repository currently contains the first product slice: upload an image, adjust its presentation, preview it live, and generate and download a real Next.js favicon package.
+FavForge is a developer-focused favicon workspace for turning one source image into a polished, framework-ready favicon package. A bilingual product frontpage explains the tool, and a dedicated generator route handles upload, customization, preview, and download.
+
+## Canonical routes
+
+| Route | Purpose | Language |
+| --- | --- | --- |
+| `/` | Product landing page | English |
+| `/es` | Product landing page | Spanish |
+| `/generator` | Upload, editor, previews, generation, and download | English |
+| `/es/generator` | Upload, editor, previews, generation, and download | Spanish |
+| `/api/v1/*` | Versioned API | Unlocalized |
+
+English is unprefixed; Spanish is served under `/es`. Legacy `/en`-prefixed URLs permanently redirect to their unprefixed equivalents (`/en` → `/`, `/en/generator` → `/generator`, `/en/:path*` → `/:path*`), preserving any query string. `/` always renders the English landing page, even when the browser prefers Spanish — Spanish stays reachable through the language switcher and metadata alternates.
 
 ## Current features
 
-- Keyboard-accessible drag-and-drop upload for PNG, JPEG, and SVG files
+- A bilingual landing page explaining previewing, customization, Next.js ZIP generation, and the public API, with purposeful, reduced-motion-safe Motion entrance animations
+- A dedicated generator page with keyboard-accessible drag-and-drop upload for PNG, JPEG, and SVG files
 - Local-only image handling with client-side type and 4 MB size validation and safe object URL cleanup
 - Live scale, padding, background color, and transparency controls
 - Browser tab, search result, and mobile icon previews
 - Rounded, circular, and square mobile mask visualization
-- Responsive editor layout with accessible form controls
-- English and Spanish interfaces at `/en` and `/es`
-- Browser-language routing with an accessible locale switcher
+- Responsive layouts with accessible form controls, a keyboard-visible skip link, and surface-aware language switching
 - Reduced-motion-aware transitions powered by Motion
 - Versioned API health check at `GET /api/v1/health`
 - Server-side favicon generation API at `POST /api/v1/generate`, producing a downloadable Next.js favicon package (ICO, PNG icons, web manifest, and integration README) from a validated PNG, JPEG, or SVG source
@@ -118,33 +129,45 @@ npm run test:e2e
 ```text
 src/
 ├── app/
-│   ├── [locale]/        # Localized App Router pages and layout
+│   ├── (english)/        # Root layout (<html lang="en">) for / and /generator
+│   │   ├── layout.tsx
+│   │   ├── page.tsx        # /
+│   │   └── generator/page.tsx
+│   ├── es/                # Root layout (<html lang="es">) for /es and /es/generator
+│   │   ├── layout.tsx
+│   │   ├── page.tsx        # /es
+│   │   └── generator/page.tsx
+│   ├── fonts.ts           # Shared next/font setup for both root layouts
 │   └── api/
 │       └── v1/
 │           ├── health/    # GET /api/v1/health route handler
 │           └── generate/  # POST /api/v1/generate route handler
 ├── components/
 │   ├── editor/          # Shared editor state and controls
-│   ├── layout/          # Header and page container
+│   ├── generator/       # Generator page composition
+│   ├── landing/         # Landing page composition and illustrative visuals
+│   ├── layout/          # Surface-aware Header and page container
+│   ├── motion/          # Reduced-motion-safe entrance animation wrapper
 │   ├── previews/        # Reusable live preview components
 │   └── upload/          # File selection and drag-and-drop UI
 ├── lib/
 │   ├── api/              # Shared error contract, server response helper, browser generation client
 │   ├── archive/           # ZIP and ICO container assembly
 │   ├── export-profiles/   # Next.js favicon export profile
-│   ├── i18n/              # Locale configuration and typed dictionaries
+│   ├── i18n/              # Locale configuration, typed dictionaries, and route-path helpers
 │   └── image/             # Client/server validation, decoding, and transformation
-├── proxy.ts             # Locale detection and URL redirects
 └── types/               # Shared favicon domain types
 ```
 
+The (english) route group and the es/ segment are independent Next.js root layouts (see [Route Groups](https://nextjs.org/docs/app/api-reference/file-conventions/route-groups)); the group name never appears in the URL. Legacy `/en` redirects are handled as static rules in `next.config.ts`; there is no proxy/middleware file.
+
 Reusable implementation briefs can be kept under `prompts/`; permanent product decisions still belong in `idea.md`.
 
-`e2e/` holds Playwright end-to-end tests (`playwright.config.ts` at the repository root configures them) covering locale routing, keyboard upload and validation, real generation and downloads, localized failure/retry, and a narrow-viewport/reduced-motion smoke check.
+`e2e/` holds Playwright end-to-end tests (`playwright.config.ts` at the repository root configures them) covering landing/generator routing and language switching, the legacy `/en` redirects, keyboard upload and validation, real generation and downloads, localized failure/retry, and narrow-viewport/reduced-motion smoke checks for both surfaces.
 
 ## Status
 
-Phase 1 and Phase 2 are both implemented. The versioned API exposes `GET /api/v1/health` and `POST /api/v1/generate` (Next.js profile only), and the browser editor's Generate button is connected to it end to end: it submits the current source image and settings, downloads the resulting ZIP automatically, and offers a download-again link and package summary, with accessible localized feedback for pending, success, and failure states. This flow now has Playwright coverage across Chromium, Firefox, and WebKit, run locally with `npm run test:e2e` and in CI on every push and pull request.
+Phase 1 and Phase 2 are both implemented. The product frontpage (`/`, `/es`) is separate from the generator tool (`/generator`, `/es/generator`); the versioned API exposes `GET /api/v1/health` and `POST /api/v1/generate` (Next.js profile only), and the generator's Generate button is connected to it end to end: it submits the current source image and settings, downloads the resulting ZIP automatically, and offers a download-again link and package summary, with accessible localized feedback for pending, success, and failure states. This flow now has Playwright coverage across Chromium, Firefox, and WebKit, run locally with `npm run test:e2e` and in CI on every push and pull request.
 
 ## Coding-agent harness
 

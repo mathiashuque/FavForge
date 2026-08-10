@@ -6,7 +6,7 @@ import { GENERATE_ENDPOINT, uploadViaKeyboard } from "./fixtures/actions";
 const copy = localeCopy.en;
 
 test("real generation, automatic download, and download-again", async ({ page }, testInfo) => {
-  await page.goto("/en");
+  await page.goto(copy.generatorPath);
   await uploadViaKeyboard(page, svgFile());
 
   await page.getByLabel(copy.editor.scale).fill("80");

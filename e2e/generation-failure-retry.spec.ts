@@ -6,7 +6,7 @@ import { GENERATE_ENDPOINT, uploadViaKeyboard } from "./fixtures/actions";
 const copy = localeCopy.es;
 
 test("a server error shows a localized alert, preserves editor state, and a retry succeeds", async ({ page }) => {
-  await page.goto("/es");
+  await page.goto(copy.generatorPath);
   await uploadViaKeyboard(page, svgFile(), "es");
 
   await page.getByLabel(copy.editor.padding).fill("20");

@@ -20,7 +20,7 @@ This file is the canonical project instruction set for coding agents. Keep it co
 ## Architecture
 
 - Use Next.js App Router under `src/app`; do not introduce the Pages Router.
-- Keep user-facing routes locale-prefixed (`/en`, `/es`) and place translated copy in the typed dictionaries under `src/lib/i18n`; do not hard-code interface copy in components.
+- Follow the canonical route policy: English is unprefixed (`/`, `/generator`) and Spanish is prefixed (`/es`, `/es/generator`); legacy `/en`-prefixed URLs redirect permanently via `next.config.ts`. `/` always renders English regardless of browser language. Preserve surface-aware language switching (landing ↔ landing, generator ↔ generator) via the helpers in `src/lib/i18n/routes.ts`. Place translated copy in the typed dictionaries under `src/lib/i18n`; do not hard-code interface copy in components.
 - Prefer React Server Components. Add `"use client"` only at the narrowest boundary that needs state, effects, event handlers, or browser APIs.
 - Keep route handlers under `src/app/api/v1` thin. Put validation, image processing, export profiles, and archive logic in `src/lib` without React dependencies.
 - The frontend may use local browser transformations for instant previews, but the API owns authoritative generation and export output.

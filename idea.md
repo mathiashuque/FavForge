@@ -36,9 +36,10 @@ Browser or API consumer
 │ Next.js application           │
 │                               │
 │ Frontend routes               │
-│ - /en and /es                 │
-│ - /:locale/checker (future)   │
-│ - /:locale/docs/api (future)  │
+│ - / and /es (landing)         │
+│ - /generator and /es/generator│
+│ - /checker (future)           │
+│ - /docs/api (future)          │
 │                               │
 │ API routes                    │
 │ - /api/v1/health              │
@@ -51,6 +52,8 @@ Browser or API consumer
 ```
 
 In the repository, the API is implemented with App Router route handlers under `src/app/api`. The `app` directory is a Next.js source convention and is not part of the public URL, so `src/app/api/v1/generate/route.ts` is exposed as `/api/v1/generate`.
+
+English is the unprefixed, canonical default language; Spanish is served under an explicit `/es` prefix. The product landing page lives at `/` and `/es`; the generator tool lives at `/generator` and `/es/generator`. `/` always renders in English regardless of browser language — automatic `Accept-Language`-based redirecting was deliberately removed in favor of a stable, linkable, crawlable default with Spanish reachable through the language switcher and metadata alternates. Legacy `/en`-prefixed URLs permanently redirect to their unprefixed equivalents.
 
 This monolithic structure keeps the portfolio project easy to understand and deploy. The frontend calls the API over same-origin HTTP, including in Vercel preview deployments. The processing layer should remain independent of React and route handlers so it can be extracted into a worker or separate service later if scale or platform limits require it.
 
@@ -94,22 +97,29 @@ src/
 │   │       ├── health/route.ts
 │   │       ├── generate/route.ts
 │   │       └── check/route.ts       # Phase 3
-│   └── [locale]/
+│   ├── (english)/                   # Root layout (<html lang="en">): / and /generator
+│   │   ├── layout.tsx
+│   │   ├── page.tsx
+│   │   └── generator/page.tsx
+│   └── es/                          # Root layout (<html lang="es">): /es and /es/generator
 │       ├── layout.tsx
-│       └── page.tsx
+│       ├── page.tsx
+│       └── generator/page.tsx
 ├── components/
 │   ├── editor/
+│   ├── generator/
+│   ├── landing/
 │   ├── layout/
+│   ├── motion/
 │   ├── previews/
 │   └── upload/
 ├── lib/
 │   ├── api/                         # Response and error helpers
 │   ├── export-profiles/             # Next.js and future profiles
-│   ├── i18n/                        # Locale config and dictionaries
+│   ├── i18n/                        # Locale config, dictionaries, and route-path helpers
 │   ├── image/                       # Validation and processing pipeline
 │   └── archive/                     # ZIP assembly
-├── types/
-└── proxy.ts                         # Locale detection and redirects
+└── types/
 ```
 
 Folders should be introduced when their first implementation is added; this is a target structure, not a reason to create empty placeholders.
