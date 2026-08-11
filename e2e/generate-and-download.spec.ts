@@ -9,13 +9,13 @@ test("real generation, automatic download, and download-again", async ({ page },
   await page.goto(copy.generatorPath);
   await uploadViaKeyboard(page, svgFile());
 
-  await page.getByLabel(copy.editor.scale).fill("80");
-  await page.getByLabel(copy.editor.padding).fill("15");
-  await page.getByLabel(copy.editor.backgroundColor).fill("#00ff00");
-  await page.getByLabel(copy.editor.transparent).check();
-  await expect(page.getByLabel(copy.editor.scale)).toHaveValue("80");
-  await expect(page.getByLabel(copy.editor.padding)).toHaveValue("15");
-  await expect(page.getByLabel(copy.editor.transparent)).toBeChecked();
+  await page.getByLabel(copy.editor.regular.scale).fill("80");
+  await page.getByLabel(copy.editor.regular.padding).fill("15");
+  await page.getByLabel(copy.editor.regular.backgroundColor).fill("#00ff00");
+  await page.getByLabel(copy.editor.regular.transparent).check();
+  await expect(page.getByLabel(copy.editor.regular.scale)).toHaveValue("80");
+  await expect(page.getByLabel(copy.editor.regular.padding)).toHaveValue("15");
+  await expect(page.getByLabel(copy.editor.regular.transparent)).toBeChecked();
 
   let releaseHold = () => {};
   const holdUntil = new Promise<void>((resolve) => {
@@ -33,9 +33,9 @@ test("real generation, automatic download, and download-again", async ({ page },
   const pendingButton = page.getByRole("button", { name: copy.editor.generating });
   await expect(pendingButton).toHaveAttribute("aria-busy", "true");
   await expect(pendingButton).toBeFocused();
-  await expect(page.getByLabel(copy.editor.scale)).toBeDisabled();
-  await expect(page.getByLabel(copy.editor.padding)).toBeDisabled();
-  await expect(page.getByLabel(copy.editor.transparent)).toBeDisabled();
+  await expect(page.getByLabel(copy.editor.regular.scale)).toBeDisabled();
+  await expect(page.getByLabel(copy.editor.regular.padding)).toBeDisabled();
+  await expect(page.getByLabel(copy.editor.regular.transparent)).toBeDisabled();
   await expect(page.getByRole("button", { name: copy.editor.remove })).toBeDisabled();
   await expect(page.getByLabel(copy.editor.replace)).toBeDisabled();
 
@@ -84,7 +84,7 @@ test("real generation, automatic download, and download-again", async ({ page },
   const secondBytes = await fs.readFile(secondPath!);
   expect(secondBytes.length).toBeGreaterThan(0);
 
-  await page.getByLabel(copy.editor.padding).fill("5");
+  await page.getByLabel(copy.editor.regular.padding).fill("5");
   await expect(page.getByText(copy.generation.readyHeading, { exact: true })).not.toBeVisible();
   await expect(downloadAgainLink).not.toBeVisible();
 });

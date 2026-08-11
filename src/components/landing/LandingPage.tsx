@@ -20,7 +20,7 @@ const CAPABILITY_ICONS = [
     <circle cx="12" cy="9" r="2" />
     <circle cx="20" cy="14" r="2" />
   </svg>,
-  // Generate through the public API
+  // Generate a downloadable package
   <svg key="generate" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5">
     <path d="M21 8l-9-5-9 5 9 5 9-5z" />
     <path d="M3 8v8l9 5 9-5V8" />
@@ -55,7 +55,7 @@ export function LandingPage({ locale, dictionary }: LandingPageProps) {
                     {landing.hero.primaryCta}
                   </Link>
                   <a
-                    href="#api"
+                    href="#package"
                     className="rounded-lg px-3 py-3 text-sm font-medium text-zinc-700 outline-none transition-colors hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-900"
                   >
                     {landing.hero.secondaryCta}
@@ -92,32 +92,30 @@ export function LandingPage({ locale, dictionary }: LandingPageProps) {
 
         <Container className="pb-16 sm:pb-24">
           <Reveal mode="onView">
-            <section id="api" aria-labelledby="api-heading" className="scroll-mt-20 border-t border-zinc-200 pt-12 sm:pt-16">
+            <section id="package" aria-labelledby="package-heading" className="scroll-mt-20 border-t border-zinc-200 pt-12 sm:pt-16">
               <div className="grid gap-8 lg:grid-cols-2 lg:items-center lg:gap-14">
                 <div>
-                  <h2 id="api-heading" className="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">
-                    {landing.api.heading}
+                  <h2 id="package-heading" className="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">
+                    {landing.package.heading}
                   </h2>
-                  <p className="mt-4 text-base leading-7 text-zinc-600">{landing.api.description}</p>
+                  <p className="mt-4 text-base leading-7 text-zinc-600">{landing.package.description}</p>
                   <Link
                     href={generatorHref}
                     className="mt-6 inline-block rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-900 shadow-sm outline-none transition-colors hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2"
                   >
-                    {landing.api.cta}
+                    {landing.package.cta}
                   </Link>
                 </div>
-                <pre className="overflow-x-auto rounded-xl border border-zinc-200 bg-zinc-950 p-5 font-mono text-xs leading-6 text-zinc-100">
-                  <code>
-                    <span className="text-zinc-500">{landing.api.requestLabel}</span>{"\n"}
-                    {"POST /api/v1/generate\n"}
-                    {"image, settings, profile: \"nextjs\"\n\n"}
-                    <span className="text-zinc-500">{landing.api.responseLabel}</span>{"\n"}
-                    {"favforge-nextjs.zip\n"}
-                    {"ICO, PNG icons, manifest, README\n\n"}
-                    {"GET /api/v1/health\n"}
-                    {"{ \"status\": \"ok\" }"}
-                  </code>
-                </pre>
+                <ul className="rounded-xl border border-zinc-200 bg-zinc-950 p-5 font-mono text-xs leading-6 text-zinc-100">
+                  {landing.package.files.map((file) => (
+                    <li key={file} className="flex items-center gap-2 py-1">
+                      <span aria-hidden="true" className="text-zinc-500">
+                        ›
+                      </span>
+                      <span>{file}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </section>
           </Reveal>

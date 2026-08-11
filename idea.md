@@ -1,10 +1,10 @@
 # FavForge — Favicon Generator and Preview Studio
 
-> Upload one source image, preview it across real-world contexts, and generate a ready-to-use favicon package through either the web interface or the FavForge API.
+> Upload one source image, preview it across real-world contexts, and download a ready-to-use favicon package from the web app.
 
 ## 1. Product summary
 
-FavForge is a developer-focused web application and image-processing API for generating complete favicon and app-icon packages from a PNG, JPEG, or SVG source.
+FavForge is a developer-focused web application for generating complete favicon and app-icon packages from a PNG, JPEG, or SVG source.
 
 It solves four related problems:
 
@@ -17,45 +17,37 @@ FavForge is inspired by tools such as RealFaviconGenerator, but it should have i
 
 The core promise is simple: a developer should get a dependable result in a few minutes without first researching every browser and platform convention. FavForge should turn that complexity into sensible defaults, visual feedback, and explicit integration steps.
 
-## 2. Product shape: frontend and API
+## 2. Product shape: one web interface
 
-FavForge is one product with two interfaces:
+FavForge is one public product surface: a polished browser-based editor for people. There is no public API, developer portal, or programmatic integration path — generation is a private, same-origin implementation detail that only the web app calls.
 
-- A polished browser-based editor for people.
-- A versioned HTTP API for the frontend, scripts, CI pipelines, and future integrations.
-
-The frontend must use the same API available to external consumers for all authoritative processing and export operations. Image generation should not be implemented as private logic that only the page can access.
-
-For the first versions, both interfaces live in one Next.js application and are deployed together on Vercel:
+For the first versions, the whole product lives in one Next.js application deployed on Vercel:
 
 ```text
-Browser or API consumer
-          │
-          ▼
+Browser
+   │
+   ▼
 ┌───────────────────────────────┐
 │ Next.js application           │
 │                               │
-│ Frontend routes               │
+│ Public routes                 │
 │ - / and /es (landing)         │
 │ - /generator and /es/generator│
 │ - /checker (future)           │
-│ - /docs/api (future)          │
 │                               │
-│ API routes                    │
-│ - /api/v1/health              │
-│ - /api/v1/generate            │
-│ - /api/v1/check   (future)    │
+│ Internal generation route     │
+│ - same-origin, browser-only   │
 │          │                    │
 │          ▼                    │
 │ Validation and image pipeline │
 └───────────────────────────────┘
 ```
 
-In the repository, the API is implemented with App Router route handlers under `src/app/api`. The `app` directory is a Next.js source convention and is not part of the public URL, so `src/app/api/v1/generate/route.ts` is exposed as `/api/v1/generate`.
+In the repository, the internal generation route handler lives under `src/app/api` as an App Router route handler (`src/app/api/v1/generate/route.ts`, exposed at `/api/v1/generate`). The `api` naming and filesystem location are retained implementation detail, not a public product name — this route is not documented, versioned, or offered for external or programmatic use. It remains reachable over the network like any unauthenticated same-origin route handler; see "Security and operational limits" below for what that does and does not mean.
 
 English is the unprefixed, canonical default language; Spanish is served under an explicit `/es` prefix. The product landing page lives at `/` and `/es`; the generator tool lives at `/generator` and `/es/generator`. `/` always renders in English regardless of browser language — automatic `Accept-Language`-based redirecting was deliberately removed in favor of a stable, linkable, crawlable default with Spanish reachable through the language switcher and metadata alternates. Legacy `/en`-prefixed URLs permanently redirect to their unprefixed equivalents.
 
-This monolithic structure keeps the portfolio project easy to understand and deploy. The frontend calls the API over same-origin HTTP, including in Vercel preview deployments. The processing layer should remain independent of React and route handlers so it can be extracted into a worker or separate service later if scale or platform limits require it.
+This monolithic structure keeps the portfolio project easy to understand and deploy. The frontend calls the internal generation route over same-origin HTTP, including in Vercel preview deployments. The processing layer should remain independent of React and route handlers so it can be extracted into a worker or separate service later if scale or platform limits require it.
 
 ## 3. Responsibilities
 
@@ -66,14 +58,14 @@ The frontend owns:
 - File selection and immediate client-side validation.
 - Fast, approximate previews using CSS and browser APIs.
 - Editor state and accessible controls.
-- Calling the FavForge API for definitive processing.
+- Calling the internal generation route for definitive processing.
 - Displaying validation and processing errors.
 - Downloading the returned package.
 - Showing framework-specific integration instructions.
 
-### API
+### Generation service (internal)
 
-The API owns:
+The internal generation route owns:
 
 - Treating every request as untrusted input.
 - Validating MIME type, file signature, size, dimensions, and settings.
@@ -82,7 +74,7 @@ The API owns:
 - Generating all required raster and vector outputs.
 - Creating manifests and framework-specific instructions.
 - Packaging generated files into a ZIP.
-- Returning predictable error responses.
+- Returning predictable error responses without leaking implementation details.
 - Inspecting existing sites in the future.
 
 ### Shared domain layer
@@ -92,11 +84,10 @@ Types, validation rules, export profiles, and processing functions should live o
 ```text
 src/
 ├── app/
-│   ├── api/
+│   ├── api/                          # Internal generation route (not a public surface)
 │   │   └── v1/
-│   │       ├── health/route.ts
 │   │       ├── generate/route.ts
-│   │       └── check/route.ts       # Phase 3
+│   │       └── check/route.ts       # Phase 3, internal, browser-only
 │   ├── (english)/                   # Root layout (<html lang="en">): / and /generator
 │   │   ├── layout.tsx
 │   │   ├── page.tsx
@@ -114,7 +105,7 @@ src/
 │   ├── previews/
 │   └── upload/
 ├── lib/
-│   ├── api/                         # Response and error helpers
+│   ├── api/                         # Internal response/error contract and browser generation client
 │   ├── export-profiles/             # Next.js and future profiles
 │   ├── i18n/                        # Locale config, dictionaries, and route-path helpers
 │   ├── image/                       # Validation and processing pipeline
@@ -134,10 +125,9 @@ Favicons look simple, but modern websites require several formats, sizes, metada
 - Generate a correct, reproducible output package.
 - Download everything as a ZIP.
 - Copy framework-specific setup instructions.
-- Generate the same package programmatically through an API.
 - Check an existing website and diagnose favicon problems.
 
-The project demonstrates frontend product design, image processing, API design, TypeScript, accessibility, validation, downloadable artifact generation, and developer experience without requiring unnecessary infrastructure.
+The project demonstrates frontend product design, image processing, server-side generation, TypeScript, accessibility, validation, downloadable artifact generation, and developer experience without requiring unnecessary infrastructure.
 
 ### Product surfaces
 
@@ -167,19 +157,19 @@ A built-in logo maker is not part of the initial scope. FavForge begins with use
 FavForge should use a hybrid model:
 
 - The browser provides immediate, approximate visual previews.
-- The API performs deterministic final rendering and packaging.
-- The generated API result is the source of truth.
+- The internal generation route performs deterministic final rendering and packaging.
+- The generated result from that route is the source of truth.
 
 An image library such as `sharp` can perform server-side decoding, resizing, compositing, and format conversion. A ZIP library can assemble the final download. These dependencies should be added only when the generation pipeline is implemented.
 
 ### Validation
 
-A schema validator such as Zod may be introduced with the API. Validation should cover both structured settings and uploaded files. TypeScript types alone do not validate runtime input.
+A schema validator such as Zod may be introduced with the generation route. Validation should cover both structured settings and uploaded files. TypeScript types alone do not validate runtime input.
 
 ### Testing
 
 - Unit tests for settings validation, export profiles, and transformation calculations.
-- Integration tests for API status codes, content types, and generated archive contents.
+- Integration tests for generation-route status codes, content types, and generated archive contents.
 - Playwright tests for upload, customization, generation, download, and keyboard access.
 
 ## 6. Product principles
@@ -194,11 +184,11 @@ Users should not need to understand favicon specifications before using the tool
 
 ### Developer-friendly
 
-Every export should answer: “What files do I put where, and what code do I need?” API responses and errors should be equally clear.
+Every export should answer: “What files do I put where, and what code do I need?” Generation feedback and errors should be equally clear.
 
-### API-first, not API-heavy
+### Simple infrastructure, not overbuilt
 
-The frontend consumes the product API, but FavForge does not need microservices, a database, queues, or authentication for the first generation flow. Begin with a stateless API and introduce infrastructure only for a demonstrated need.
+The frontend calls one internal generation route, but FavForge does not need microservices, a database, queues, or authentication for the first generation flow. Begin with a stateless generation route and introduce infrastructure only for a demonstrated need.
 
 ### Opinionated defaults
 
@@ -228,50 +218,39 @@ Initial rules:
 - Raster dimensions must be within a safe processing limit.
 - Square artwork is recommended but not required.
 - Transparent backgrounds are supported.
-- Client validation improves feedback, but the API repeats every security-relevant check.
+- Client validation improves feedback, but the internal generation route repeats every security-relevant check.
 
 After upload, show the original image and move the user into the editor.
 
 ### Step 2 — Customize
 
-Initial controls:
+The editor is organized around four icon roles rather than one shared settings object. The regular icon selected at upload is canonical; the other three roles start by inheriting its source and layout settings and can diverge only once the user explicitly picks a dedicated file for that role ("use another icon" always means an explicit, keyboard-accessible PNG/JPEG/SVG picker — never a remote URL). Returning a role to inheritance discards its dedicated settings and revokes its object URL.
 
-- Scale
-- Padding
-- Background color
-- Transparent background
-- Mobile mask preview
+- **Regular browser icon** — scale, padding, background color, transparent background. This is the default rendering used almost everywhere.
+- **Dark-theme browser icon** (optional) — inherits the regular icon and settings until a dedicated source is chosen; the same layout controls as the regular icon, including transparency. When left inherited, no separate dark asset is produced at all.
+- **Apple Touch icon (iOS)** — inherit-or-dedicated source and layout controls, but always renders with an opaque background (iOS does not reliably support transparency here) and offers an optional app-name field. An empty app name is valid and means iOS falls back to the page title; it is a labeling convention, not embedded in the PNG.
+- **Web app manifest (Android)** — inherit-or-dedicated source and layout controls (including transparency for the normal icon), plus manifest identity: a required app name, an optional short name that falls back to the app name when blank, and separate manifest background and theme colors. The maskable variant always renders with a safe, opaque background regardless of the transparency setting, independent of the normal manifest icon's transparency.
 
-Possible advanced controls:
+Discontinued platform assets (Windows Metro tiles, MacBook Touch Bar icons) are out of scope and are not offered as configuration.
 
-- Position
-- Fit mode: contain or cover
-- Separate maskable-icon padding
-- Platform-specific backgrounds
-- Light and dark preview surfaces
-- SVG preservation when possible
-- Optional monochrome treatment
-- Reset to recommended defaults
+Below the four icon roles, before the Generate action, output settings apply across the whole package rather than to one role: a root-relative favicon path prefix (default `/`) applied to the manifest's icon URLs, so a package can be hosted under a subpath; an optional cache-busting version string appended to those URLs as `?v=<version>`; and a toggle to skip the small creator-metadata tag FavForge otherwise embeds in generated raster images by default. None of these three change generated pixels, roles, or the fixed Next.js file-convention paths — they only affect the manifest's icon URLs and the images' embedded metadata.
 
-The browser updates visual previews immediately. When the user generates a package, the frontend sends the source file and settings to the API.
+The browser updates visual previews immediately for every role. When the user generates a package, the frontend sends the regular source plus any dedicated role sources and the full structured settings, including output settings, to the internal generation route.
 
 ### Step 3 — Preview
 
-Preview components should include:
+Preview components are role-aware and should include:
 
-- Browser tab with page title and active/inactive states.
-- Search result with favicon, domain, title, and description.
-- Mobile home-screen icon.
-- Android maskable icon with circle, rounded-square, and squircle-like masks.
-- Safe-area overlay for potential cropping.
-- Bookmark presentation.
-- Light and dark surfaces.
+- Browser tab and search-result previews on light and dark surfaces, using the regular icon for light and the effective dark icon (dedicated or inherited) for dark.
+- An iOS home-screen preview using the Apple Touch settings and its effective source, with the configured (or fallback) app name.
+- An Android home-screen preview using the manifest icon settings and its effective source, with a rounded/circle/square mask switcher.
+- A maskable safe-area visualization showing what a circular mask would crop, using the enforced opaque background.
 
-The goal is useful visual testing, not a pixel-perfect clone of a specific browser or search engine.
+The goal is useful visual testing, not a pixel-perfect clone of a specific browser, search engine, or OS.
 
 ### Step 4 — Generate
 
-The frontend submits a multipart request to the API. The server validates the request, renders each export target from the original source, creates metadata and instructions, and streams back a ZIP archive.
+The frontend submits a multipart request to the internal generation route with the regular source, any dedicated role sources, and the structured settings. The server validates the request (including that a role's file is present only when — and exactly when — that role is dedicated), renders each export target from its own original source, creates metadata and instructions, and streams back a ZIP archive.
 
 ### Step 5 — Integrate
 
@@ -283,22 +262,11 @@ After generation, the UI should show:
 - Framework-specific code or metadata.
 - Warnings that do not prevent a valid export.
 
-## 8. Initial API design
+## 8. Internal generation route design
 
-The API should be versioned from the beginning so later contract changes do not silently break consumers.
+The generation route is an internal implementation detail the frontend calls, not a published product contract. It is free to evolve alongside the frontend without preserving compatibility for outside consumers.
 
-### `GET /api/v1/health`
-
-Provides a lightweight availability check.
-
-```json
-{
-  "status": "ok",
-  "version": "1"
-}
-```
-
-### `POST /api/v1/generate`
+### Generate request
 
 Accepts `multipart/form-data`:
 
@@ -308,11 +276,11 @@ Accepts `multipart/form-data`:
 
 On success, return `200 OK` with `Content-Type: application/zip` and a useful `Content-Disposition` filename.
 
-The first implementation should generate synchronously. A job-based API should only be introduced if real processing time or deployment limits make synchronous responses unreliable.
+The first implementation should generate synchronously. An asynchronous job model should only be introduced if real processing time or deployment limits make synchronous responses unreliable.
 
-### `POST /api/v1/check` — future
+### Checker request — future
 
-Accepts a public website URL and returns discovered favicon declarations, reachable files, dimensions, formats, and actionable findings. This endpoint requires strong protections against server-side request forgery and access to private network ranges.
+Accepts a public website URL and returns discovered favicon declarations, reachable files, dimensions, formats, and actionable findings. Like generation, this stays an internal route behind the browser Checker surface, not a remotely callable API. It requires strong protections against server-side request forgery and access to private network ranges.
 
 ### Error format
 
@@ -339,12 +307,14 @@ Expected status codes include:
 
 ## 9. Generated output
 
-Generated files should be defined by typed export profiles rather than scattered hard-coded logic. A Next.js profile could include:
+Generated files should be defined by typed export profiles rather than scattered hard-coded logic. The Next.js profile's contents depend on which roles are dedicated:
 
 ```text
 favicon.ico
 icon.png
-icon.svg                  # when preservation is valid
+icon.svg                  # regular source only, when it is a valid SVG
+icons/icon-dark.png        # dark role only, when dedicated
+icons/icon-dark.svg        # dark role only, when dedicated and its source is a valid SVG
 apple-icon.png
 icon-192.png
 icon-512.png
@@ -353,21 +323,25 @@ manifest.webmanifest
 README.md
 ```
 
-Each profile should define target filename, dimensions, format, background behavior, maskability, and integration instructions. Every target should render from the original source to avoid quality loss from repeatedly resizing generated images.
+Each profile should define target filename, dimensions, format, background behavior, maskability, and integration instructions. Every target should render from its own role's original source — never from another resized output — to avoid quality loss and to keep dedicated variants independently correct.
 
-The generated family should cover distinct roles rather than produce sizes without purpose:
+The generated family covers distinct roles rather than producing sizes without purpose:
 
-- SVG or PNG artwork for modern browser tabs and search surfaces.
-- A small compatibility `favicon.ico` fallback.
-- A high-resolution Apple touch icon.
-- Manifest icons for installable experiences.
-- A separately validated maskable icon with safe padding.
+- SVG or PNG artwork for modern browser tabs and search surfaces, in both a light (regular) and, when configured, dark variant.
+- A small compatibility `favicon.ico` fallback, always from the regular icon.
+- A high-resolution Apple touch icon, always opaque.
+- Manifest icons for installable experiences, carrying the configured app name, short name, and colors.
+- A separately validated maskable icon with a safe, opaque background.
+
+The package summary and generated README must represent optional files truthfully: they should never claim an SVG or dark asset is present unless it was actually produced, and the README's dark-icon integration guidance should only appear when a dark asset exists. Because Next.js's file-convention icon discovery does not conditionally serve a second icon by `prefers-color-scheme`, the README documents the exact `metadata.icons` entries a consumer must add to wire up a generated dark icon.
+
+`manifest.webmanifest`'s icon `src` values are built from the configured output settings: prefixed with the favicon path (default `/`, so default output is unchanged) and suffixed with `?v=<version>` only when a version string was set. The README calls out the configured favicon path and version only when they differ from the default, and always states whether generated images carry the embedded creator-metadata tag or were generated with it skipped.
 
 FavForge should keep these choices in tested export profiles so they can evolve as platform support changes. The user-facing result should emphasize what to install, not the historical complexity behind it.
 
 ## 10. Security and operational limits
 
-Image processing and remote-site inspection handle hostile input. The API should:
+Image processing and remote-site inspection handle hostile input. The internal generation route should:
 
 - Enforce request-size and decoded-dimension limits.
 - Verify file signatures rather than trusting extensions or browser MIME values.
@@ -376,10 +350,12 @@ Image processing and remote-site inspection handle hostile input. The API should
 - Avoid persistent storage for the initial synchronous workflow.
 - Avoid logging source images or sensitive request bodies.
 - Return generated data directly and release temporary resources promptly.
-- Add rate limiting before offering an unrestricted public API.
+- Add rate limiting before this or the future Checker route see any real load.
 - Restrict remote checker requests to public HTTP/HTTPS destinations and revalidate redirects.
 
-Authentication, API keys, quotas, persistent jobs, and usage billing are future decisions, not Phase 1 requirements.
+Authentication, keys, quotas, persistent jobs, and usage billing are future decisions, not Phase 1 requirements.
+
+**Important limitation:** removing the public product surface and public documentation is a product-messaging decision, not an access-control mechanism. `/api/v1/generate` is a same-origin Next.js route handler with no authentication, so it remains technically reachable over the network by anyone who requests it directly — the same as before this refactor. Do not treat `Origin`, `Referer`, CORS configuration, path obscurity, or client-only checks as security for this route; none of them meaningfully restrict a determined caller. If genuine external-access prevention becomes a real requirement, it needs an authenticated or session-bound design, or a different server architecture — a separate decision from this one.
 
 ## 11. Vercel deployment model
 
@@ -398,7 +374,7 @@ The intended production target is Vercel. The initial architecture should fit Ve
 Vercel Functions currently limit ordinary request and response bodies to 4.5 MB. The first release should therefore:
 
 - Limit direct source uploads to 4 MB.
-- Reject oversized inputs in the browser before making a request and repeat the check in the API.
+- Reject oversized inputs in the browser before making a request and repeat the check in the internal generation route.
 - Keep generated favicon packages compact and stream the ZIP response where practical.
 - Measure worst-case archive sizes in integration tests.
 
@@ -437,32 +413,29 @@ Relevant deployment references:
 - Responsive and accessible interface
 - English and Spanish localized routes
 
-### Phase 2 — Generation API
+### Phase 2 — Generation (complete)
 
 - Shared runtime validation
-- `GET /api/v1/health`
-- `POST /api/v1/generate`
+- Internal generation route (`/api/v1/generate`, same-origin, browser-only)
 - Server-side image generation
 - Next.js export profile
 - ZIP download
 - Manifest and integration instructions
-- API unit and integration tests
+- Generation-route unit and integration tests
 - Vercel preview and production deployment
 - Measured upload, output-size, memory, and duration budgets
+- Platform-aware editor: regular, optional dark, Apple Touch, and manifest icon roles with inherit-or-dedicated source selection, role-specific previews, and matching typed request validation and archive contents
 
 ### Phase 3 — Validation and automation
 
 - Favicon health score
-- Existing-site favicon checker
+- Existing-site favicon checker (a browser product surface, backed by another internal, browser-only route — not a callable API)
 - Safe remote URL inspection
-- API documentation and examples
-- CI-friendly programmatic usage
 - Additional framework export profiles
 - Favicon format and integration guides
 
 ### Phase 4 — Scale only if needed
 
-- API keys and quotas
 - Rate limiting
 - Asynchronous generation jobs
 - Object storage for expiring downloads
@@ -473,8 +446,9 @@ Relevant deployment references:
 FavForge succeeds when:
 
 - A user can generate and integrate a correct Next.js favicon package without consulting outside documentation.
-- The web interface and direct API calls produce the same deterministic output.
-- Preview controls are responsive and representative of final generation.
+- The web interface produces deterministic, reproducible output for a given set of source images and settings.
+- Preview controls are responsive and representative of final generation, including per-role and light/dark differences.
+- A user who only uploads an image and presses Generate — never touching the optional roles — still gets a correct, safe default package.
 - Invalid or unsafe input fails with clear, consistent errors.
 - Core generation behavior is covered by automated tests.
 - Normal generation requests complete reliably within the selected Vercel plan's limits.

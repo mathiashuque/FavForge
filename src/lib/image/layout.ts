@@ -1,11 +1,22 @@
 /**
+ * Fraction of the icon canvas occupied by the artwork box on one axis, before
+ * rounding: (1 - 2*padding/100) * (scale/100). Shared by every renderer — CSS
+ * preview and server raster output — so they agree on where the artwork sits.
+ * Can exceed 1 when scale is high and padding is low; callers must center and
+ * clip against their own canvas rather than assume the box always fits.
+ */
+export function computeArtworkBoxFraction(padding: number, scale: number): number {
+  const availableFraction = 1 - (2 * padding) / 100;
+  return availableFraction * (scale / 100);
+}
+
+/**
  * Rounding rule: compute the artwork box in one pass — never round intermediate
  * padding/scale fractions — so browser preview and API output agree exactly:
  * artworkSize = round(targetSize * (1 - 2*padding/100) * (scale/100)), floored at 1px.
  */
 export function computeArtworkBoxSize(targetSize: number, padding: number, scale: number): number {
-  const availableFraction = 1 - (2 * padding) / 100;
-  const rawSize = targetSize * availableFraction * (scale / 100);
+  const rawSize = targetSize * computeArtworkBoxFraction(padding, scale);
   return Math.max(1, Math.round(rawSize));
 }
 

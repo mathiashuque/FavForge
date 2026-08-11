@@ -34,12 +34,26 @@ describe("renderRasterTarget", () => {
     expect([corner[0], corner[1], corner[2]]).toEqual([0x33, 0x66, 0x99]);
   });
 
-  it("strips metadata from the output", async () => {
+  it("strips the source's own metadata, never carrying it into the output", async () => {
     const source = await sharp({ create: { width: 20, height: 20, channels: 4, background: { r: 1, g: 2, b: 3, alpha: 1 } } })
       .withMetadata({ exif: { IFD0: { Copyright: "Test" } } })
       .png()
       .toBuffer();
     const output = await renderRasterTarget(source, "png", 32, baseSettings, "respect");
+    const metadata = await sharp(output).metadata();
+    expect(metadata.exif?.toString("utf8")).not.toContain("Test");
+  });
+
+  it("embeds FavForge creator metadata by default", async () => {
+    const source = await makePng(20, 20);
+    const output = await renderRasterTarget(source, "png", 32, baseSettings, "respect");
+    const metadata = await sharp(output).metadata();
+    expect(metadata.exif?.toString("utf8")).toContain("FavForge");
+  });
+
+  it("omits all metadata when embedMetadata is false", async () => {
+    const source = await makePng(20, 20);
+    const output = await renderRasterTarget(source, "png", 32, baseSettings, "respect", undefined, false);
     const metadata = await sharp(output).metadata();
     expect(metadata.exif).toBeUndefined();
   });

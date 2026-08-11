@@ -1,5 +1,5 @@
 import { API_ERROR_CODES, type ApiErrorBody, type ApiErrorCode } from "./contract";
-import type { IconSettings } from "@/types/favicon";
+import type { FaviconGenerationSettings } from "@/types/favicon";
 
 export type GenerateResult =
   | { status: "success"; blob: Blob }
@@ -8,6 +8,13 @@ export type GenerateResult =
   | { status: "invalid-success-response" }
   | { status: "network-error" }
   | { status: "aborted" };
+
+export type GenerateFiles = {
+  image: File;
+  darkImage?: File;
+  appleImage?: File;
+  manifestImage?: File;
+};
 
 function isKnownErrorCode(value: unknown): value is ApiErrorCode {
   return typeof value === "string" && (API_ERROR_CODES as readonly string[]).includes(value);
@@ -27,9 +34,12 @@ function isApiErrorBody(value: unknown): value is ApiErrorBody {
 }
 
 /** Builds and sends the generation request; returns a typed result without touching the DOM or React state. */
-export async function generateFavicons(file: File, settings: IconSettings, signal?: AbortSignal): Promise<GenerateResult> {
+export async function generateFavicons(files: GenerateFiles, settings: FaviconGenerationSettings, signal?: AbortSignal): Promise<GenerateResult> {
   const formData = new FormData();
-  formData.append("image", file);
+  formData.append("image", files.image);
+  if (files.darkImage) formData.append("darkImage", files.darkImage);
+  if (files.appleImage) formData.append("appleImage", files.appleImage);
+  if (files.manifestImage) formData.append("manifestImage", files.manifestImage);
   formData.append("settings", JSON.stringify(settings));
   formData.append("profile", "nextjs");
 

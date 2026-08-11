@@ -1,5 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { computeArtworkBoxSize, computeAxisPlacement } from "./layout";
+import { computeArtworkBoxFraction, computeArtworkBoxSize, computeAxisPlacement } from "./layout";
+
+describe("computeArtworkBoxFraction", () => {
+  it("matches computeArtworkBoxSize for representative target sizes", () => {
+    for (const targetSize of [16, 32, 180, 192, 512]) {
+      for (const padding of [0, 10, 30]) {
+        for (const scale of [50, 100, 150]) {
+          const expected = computeArtworkBoxSize(targetSize, padding, scale);
+          const actual = Math.max(1, Math.round(targetSize * computeArtworkBoxFraction(padding, scale)));
+          expect(actual).toBe(expected);
+        }
+      }
+    }
+  });
+
+  it("returns 1 at padding 0 and scale 100 (no padding, no scaling)", () => {
+    expect(computeArtworkBoxFraction(0, 100)).toBe(1);
+  });
+
+  it("shrinks with padding at scale 100", () => {
+    expect(computeArtworkBoxFraction(30, 100)).toBeCloseTo(0.4);
+  });
+
+  it("can exceed 1 when scale is high and padding is low", () => {
+    expect(computeArtworkBoxFraction(0, 150)).toBeCloseTo(1.5);
+  });
+
+  it("stays positive at the schema's extreme bounds", () => {
+    expect(computeArtworkBoxFraction(30, 50)).toBeGreaterThan(0);
+  });
+});
 
 describe("computeArtworkBoxSize", () => {
   it("matches the documented formula for default settings", () => {

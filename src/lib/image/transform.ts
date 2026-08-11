@@ -24,6 +24,7 @@ export async function renderRasterTarget(
   settings: IconSettings,
   backgroundMode: BackgroundMode,
   svgDensity?: number,
+  embedMetadata = true,
 ): Promise<Buffer> {
   const useTransparent = backgroundMode === "respect" && settings.transparent;
   const backgroundColor: RgbaColor = useTransparent ? { r: 0, g: 0, b: 0, alpha: 0 } : hexToRgba(settings.background);
@@ -56,15 +57,18 @@ export async function renderRasterTarget(
   }
   const artworkBuffer = await artworkPipeline.png().toBuffer();
 
-  return sharp({
+  let output = sharp({
     create: {
       width: targetSize,
       height: targetSize,
       channels: 4,
       background: backgroundColor,
     },
-  })
-    .composite([{ input: artworkBuffer, left: xPlacement.destStart, top: yPlacement.destStart }])
-    .png({ compressionLevel: 9 })
-    .toBuffer();
+  }).composite([{ input: artworkBuffer, left: xPlacement.destStart, top: yPlacement.destStart }]);
+
+  if (embedMetadata) {
+    output = output.withMetadata({ exif: { IFD0: { Software: "FavForge" } } });
+  }
+
+  return output.png({ compressionLevel: 9 }).toBuffer();
 }

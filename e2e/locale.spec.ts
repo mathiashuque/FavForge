@@ -23,6 +23,23 @@ for (const copy of Object.values(localeCopy)) {
   });
 }
 
+for (const copy of Object.values(localeCopy)) {
+  test(`the ${copy.locale} landing page describes the package, not an API`, async ({ page }) => {
+    await page.goto(copy.landingPath);
+
+    await expect(page.getByRole("heading", { name: copy.package.heading })).toBeVisible();
+    for (const file of copy.package.files) {
+      await expect(page.getByText(file, { exact: true })).toBeVisible();
+    }
+    await expect(page.getByRole("link", { name: copy.landingSecondaryCta })).toHaveAttribute("href", "#package");
+
+    const bodyText = (await page.locator("body").innerText()).toLowerCase();
+    expect(bodyText).not.toContain("api");
+    expect(bodyText).not.toContain("/api/v1");
+    expect(bodyText).not.toContain("curl");
+  });
+}
+
 test("the landing primary CTA navigates to the localized generator route", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: localeCopy.en.landingPrimaryCta }).click();

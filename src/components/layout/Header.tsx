@@ -38,8 +38,8 @@ export function Header({ locale, surface, dictionary }: HeaderProps) {
                     </a>
                   </li>
                   <li>
-                    <a href="#api" className="rounded-md px-3 py-2 transition-colors hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900">
-                      {dictionary.apiFirst}
+                    <a href="#package" className="rounded-md px-3 py-2 transition-colors hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900">
+                      {dictionary.package}
                     </a>
                   </li>
                 </ul>

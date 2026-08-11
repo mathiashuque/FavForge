@@ -9,8 +9,8 @@ test("a server error shows a localized alert, preserves editor state, and a retr
   await page.goto(copy.generatorPath);
   await uploadViaKeyboard(page, svgFile(), "es");
 
-  await page.getByLabel(copy.editor.padding).fill("20");
-  await expect(page.getByLabel(copy.editor.padding)).toHaveValue("20");
+  await page.getByLabel(copy.editor.regular.padding).fill("20");
+  await expect(page.getByLabel(copy.editor.regular.padding)).toHaveValue("20");
 
   let firstRequestIntercepted = false;
   await page.route(GENERATE_ENDPOINT, async (route) => {
@@ -30,7 +30,7 @@ test("a server error shows a localized alert, preserves editor state, and a retr
 
   await expect(page.getByRole("alert").filter({ hasText: copy.generation.errorInternal })).toBeVisible();
   await expect(page.getByRole("button", { name: copy.editor.remove })).toBeEnabled();
-  await expect(page.getByLabel(copy.editor.padding)).toHaveValue("20");
+  await expect(page.getByLabel(copy.editor.regular.padding)).toHaveValue("20");
   await expect(page.getByText("logo.svg")).toBeVisible();
   await expect(page.getByText(copy.generation.readyHeading, { exact: true })).not.toBeVisible();
 
