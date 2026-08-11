@@ -43,7 +43,7 @@ class CheckerFetchError extends Error {
   }
 }
 
-async function validatedLookup(hostname: string): Promise<LookupAddress> {
+async function validatedLookup(hostname: string): Promise<LookupAddress[]> {
   let addresses: LookupAddress[];
   try {
     addresses = await dns.lookup(hostname, { all: true, verbatim: true });
@@ -57,7 +57,7 @@ async function validatedLookup(hostname: string): Promise<LookupAddress> {
   if (safe.length === 0) {
     throw new CheckerFetchError("unsafe-destination", "The destination resolves only to disallowed addresses.");
   }
-  return safe[0];
+  return safe;
 }
 
 function performRequest(url: URL, budgetRemainingMs: number): Promise<FetchedResource> {
@@ -77,10 +77,19 @@ function performRequest(url: URL, budgetRemainingMs: number): Promise<FetchedRes
         },
         timeout: timeoutMs,
         // Custom lookup performs DNS resolution and address validation at connect time.
-        lookup: (hostname, _options, callback) => {
+        // Node calls this with `options.all` set (Happy Eyeballs), which requires the
+        // callback to receive an address array rather than a single (address, family) pair.
+        lookup: (hostname, options, callback) => {
+          const wantsAll = typeof options === "object" && options !== null && "all" in options && options.all === true;
           validatedLookup(hostname).then(
-            (addr) => callback(null, addr.address, addr.family),
-            (err: unknown) => callback(err instanceof Error ? err : new Error("lookup failed"), "", 4),
+            (addrs) => {
+              if (wantsAll) {
+                callback(null, addrs.map((a) => ({ address: a.address, family: a.family })));
+              } else {
+                callback(null, addrs[0].address, addrs[0].family);
+              }
+            },
+            (err: unknown) => callback(err instanceof Error ? err : new Error("lookup failed"), wantsAll ? [] : "", 4),
           );
         },
       },
