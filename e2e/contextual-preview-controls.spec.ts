@@ -4,7 +4,7 @@ import { svgFile } from "./fixtures/files";
 import { uploadViaKeyboard } from "./fixtures/actions";
 
 for (const copy of Object.values(localeCopy)) {
-  test(`${copy.locale}: Apple and manifest controls live in their preview cards and the generate action is a single centered footer`, async ({ page }) => {
+  test(`${copy.locale}: Apple and manifest controls live in their preview cards and the generate action lives in the sticky left column`, async ({ page }) => {
     await page.goto(copy.generatorPath);
     await uploadViaKeyboard(page, svgFile(), copy.locale);
 
@@ -36,7 +36,7 @@ for (const copy of Object.values(localeCopy)) {
     // The regular/dark controls remain in the left editor column.
     await expect(page.getByRole("heading", { name: copy.editor.dark.heading })).toBeVisible();
 
-    // Exactly one Generate action exists on the page, in a footer beneath both editor/preview columns.
+    // Exactly one Generate action exists on the page, in the left column, clear of the previews column.
     const generateButtons = page.getByRole("button", { name: copy.editor.generate });
     await expect(generateButtons).toHaveCount(1);
     const generateBox = await generateButtons.boundingBox();
@@ -44,7 +44,7 @@ for (const copy of Object.values(localeCopy)) {
     expect(generateBox).not.toBeNull();
     expect(androidBox).not.toBeNull();
     if (generateBox && androidBox) {
-      expect(generateBox.y).toBeGreaterThan(androidBox.y + androidBox.height);
+      expect(generateBox.x + generateBox.width).toBeLessThanOrEqual(androidBox.x + 1);
     }
 
     const downloadPromise = page.waitForEvent("download");

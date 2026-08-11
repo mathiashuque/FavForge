@@ -18,6 +18,15 @@ test("upload and generation stay usable at a narrow mobile viewport with reduced
   await uploadViaKeyboard(page, svgFile());
   expect(await hasHorizontalOverflow()).toBe(false);
 
+  // Switching a role to a dedicated icon reveals its settings via an opacity-only transition;
+  // under reduced motion it must still appear immediately, fully visible and interactive.
+  const searchRegion = page.getByRole("region", { name: copy.previews.searchHeading });
+  await searchRegion.getByLabel(copy.editor.dark.useDifferent).setInputFiles({ name: "dark-logo.svg", mimeType: "image/svg+xml", buffer: svgFile("dark-logo.svg").buffer });
+  const darkScale = searchRegion.locator("#dark-scale");
+  await expect(darkScale).toBeVisible();
+  await expect(darkScale).toBeEnabled();
+  expect(await hasHorizontalOverflow()).toBe(false);
+
   const generateButton = page.getByRole("button", { name: copy.editor.generate });
   await expect(generateButton).toBeVisible();
 

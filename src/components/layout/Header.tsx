@@ -17,12 +17,12 @@ export function Header({ locale, surface, dictionary, query }: HeaderProps) {
     <>
       <a
         href="#main"
-        className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-4 focus-visible:left-4 focus-visible:z-50 focus-visible:rounded-md focus-visible:bg-zinc-950 focus-visible:px-4 focus-visible:py-2 focus-visible:text-sm focus-visible:font-medium focus-visible:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
+        className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-4 focus-visible:left-4 focus-visible:z-[60] focus-visible:rounded-md focus-visible:bg-zinc-950 focus-visible:px-4 focus-visible:py-2 focus-visible:text-sm focus-visible:font-medium focus-visible:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
       >
         {dictionary.skipToContent}
       </a>
-      <header className="border-b border-zinc-200/80 bg-white/70">
-        <Container className="flex h-16 items-center justify-between">
+      <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white/95 shadow-sm backdrop-blur">
+        <Container className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2 sm:flex-nowrap sm:py-0">
           <Link
             href={landingPath(locale)}
             aria-label={dictionary.home}
@@ -30,37 +30,23 @@ export function Header({ locale, surface, dictionary, query }: HeaderProps) {
           >
             FavForge<span className="text-orange-600">.</span>
           </Link>
-          <nav aria-label={dictionary.primary} className="flex items-center gap-2">
-            {surface === "landing" && (
-              <>
-                <ul className="hidden items-center gap-1 text-sm font-medium text-zinc-600 sm:flex">
-                  <li>
-                    <a href="#features" className="rounded-md px-3 py-2 transition-colors hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900">
-                      {dictionary.features}
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#package" className="rounded-md px-3 py-2 transition-colors hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900">
-                      {dictionary.package}
-                    </a>
-                  </li>
-                </ul>
-                <Link
-                  href={generatorPath(locale)}
-                  className="rounded-md bg-zinc-950 px-3 py-2 text-xs font-semibold text-white shadow-sm outline-none transition-colors hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2"
-                >
-                  {dictionary.openGenerator}
-                </Link>
-              </>
-            )}
-            {surface !== "checker" && (
+          <nav aria-label={dictionary.primary} className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
+            <div className="flex items-center gap-1">
+              <Link
+                href={generatorPath(locale)}
+                aria-current={surface === "generator" ? "page" : undefined}
+                className={`rounded-md bg-zinc-950 px-3 py-2 text-xs font-semibold text-white shadow-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 ${surface === "generator" ? "underline decoration-2 underline-offset-4" : "hover:bg-zinc-800"}`}
+              >
+                {dictionary.openGenerator}
+              </Link>
               <Link
                 href={checkerPath(locale)}
-                className="hidden rounded-md px-3 py-2 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 sm:inline-block"
+                aria-current={surface === "checker" ? "page" : undefined}
+                className={`rounded-md border px-3 py-2 text-xs font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 ${surface === "checker" ? "border-zinc-950 bg-zinc-100 text-zinc-950 shadow-inner" : "border-zinc-300 text-zinc-700 hover:border-zinc-400 hover:bg-zinc-100 hover:text-zinc-950"}`}
               >
                 {dictionary.checkFavicon}
               </Link>
-            )}
+            </div>
             <div className="flex rounded-lg bg-zinc-100 p-1" aria-label={dictionary.language}>
               <Link
                 href={localizedSurfacePath("en")}

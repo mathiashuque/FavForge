@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { PreviewArtwork } from "@/components/previews/PreviewArtwork";
 import { InlineHelp } from "@/components/editor/InlineHelp";
-import { MAX_NAME_LENGTH, MAX_SHORT_NAME_LENGTH, RoleIconFieldset, type RoleHandlers, type RoleState } from "@/components/editor/RoleIconControls";
+import { InlineAlert, MAX_NAME_LENGTH, MAX_SHORT_NAME_LENGTH, RoleIconFieldset, type RoleHandlers, type RoleState } from "@/components/editor/RoleIconControls";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { IconSettings } from "@/types/favicon";
 
@@ -114,7 +114,7 @@ export function ManifestIconPreview({
                 className="mt-2 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-zinc-900"
                 maxLength={MAX_NAME_LENGTH + 20}
               />
-              {nameInvalid && <p role="alert" className="mt-1.5 text-xs font-medium text-red-700">{copy.nameInvalid}</p>}
+              {nameInvalid && <InlineAlert className="mt-1.5 text-xs">{copy.nameInvalid}</InlineAlert>}
             </div>
             <div>
               <label htmlFor="manifest-short-name" className="text-sm font-medium text-zinc-800">{copy.shortName}</label>
@@ -128,7 +128,7 @@ export function ManifestIconPreview({
                 maxLength={MAX_SHORT_NAME_LENGTH + 20}
               />
               <p className="mt-1.5 text-xs text-zinc-500">{copy.shortNameHelp}</p>
-              {shortNameTooLong && <p role="alert" className="mt-1.5 text-xs font-medium text-red-700">{copy.shortNameInvalid}</p>}
+              {shortNameTooLong && <InlineAlert className="mt-1.5 text-xs">{copy.shortNameInvalid}</InlineAlert>}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>

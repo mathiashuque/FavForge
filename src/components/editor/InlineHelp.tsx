@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AnimatePresence, motion } from "motion/react";
 
 type InlineHelpProps = {
   id: string;
@@ -56,15 +57,21 @@ export function InlineHelp({ id, label, children }: InlineHelpProps) {
       >
         ?
       </button>
-      {open && (
-        <span
-          id={id}
-          role="note"
-          className="absolute left-1/2 top-full z-10 mt-2 w-56 -translate-x-1/2 rounded-lg border border-zinc-200 bg-white p-3 text-xs leading-5 text-zinc-600 shadow-lg"
-        >
-          {children}
-        </span>
-      )}
+      <AnimatePresence>
+        {open && (
+          <motion.span
+            id={id}
+            role="note"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.12 }}
+            className="absolute left-1/2 top-full z-10 mt-2 w-56 -translate-x-1/2 rounded-lg border border-zinc-200 bg-white p-3 text-xs leading-5 text-zinc-600 shadow-lg"
+          >
+            {children}
+          </motion.span>
+        )}
+      </AnimatePresence>
     </span>
   );
 }

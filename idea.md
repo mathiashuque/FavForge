@@ -91,14 +91,13 @@ src/
 │   │   └── v1/
 │   │       ├── generate/route.ts
 │   │       └── check/route.ts       # Phase 3, internal, browser-only
-│   ├── (english)/                   # Root layout (<html lang="en">): / and /generator
-│   │   ├── layout.tsx
-│   │   ├── page.tsx
-│   │   └── generator/page.tsx
-│   └── es/                          # Root layout (<html lang="es">): /es and /es/generator
-│       ├── layout.tsx
-│       ├── page.tsx
-│       └── generator/page.tsx
+│   ├── [lang]/                      # Validated locale layout and shared localized pages
+│   │   ├── layout.tsx                # <html lang> for en or es
+│   │   ├── page.tsx                  # Landing page
+│   │   ├── generator/page.tsx
+│   │   ├── checker/page.tsx
+│   │   └── [readySlug]/page.tsx      # Locale-specific ready-workspace slugs
+│   └── ...
 ├── components/
 │   ├── editor/
 │   ├── generator/
@@ -117,6 +116,8 @@ src/
 ```
 
 Folders should be introduced when their first implementation is added; this is a target structure, not a reason to create empty placeholders.
+
+The public URL policy remains asymmetric even though the implementation is parameterized: `src/proxy.ts` rewrites only the known unprefixed English product pages to the internal `en` branch, while Spanish reaches the `es` branch directly. The browser URL never changes during that internal rewrite. Static `/en` redirect rules remain in `next.config.ts`, so legacy English-prefixed links retain their permanent canonical redirects.
 
 ## 4. Why build it?
 

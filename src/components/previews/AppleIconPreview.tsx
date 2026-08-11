@@ -1,5 +1,5 @@
 import { PreviewArtwork } from "@/components/previews/PreviewArtwork";
-import { MAX_NAME_LENGTH, RoleIconFieldset, type RoleHandlers, type RoleState } from "@/components/editor/RoleIconControls";
+import { InlineAlert, MAX_NAME_LENGTH, RoleIconFieldset, type RoleHandlers, type RoleState } from "@/components/editor/RoleIconControls";
 import type { IconSettings } from "@/types/favicon";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 
@@ -68,7 +68,7 @@ export function AppleIconPreview({
               maxLength={MAX_NAME_LENGTH + 20}
             />
             <p className="mt-1.5 text-xs text-zinc-500">{copy.appNameHelp}</p>
-            {appNameTooLong && <p role="alert" className="mt-1.5 text-xs font-medium text-red-700">{copy.appNameInvalid}</p>}
+            {appNameTooLong && <InlineAlert className="mt-1.5 text-xs">{copy.appNameInvalid}</InlineAlert>}
           </div>
         }
       />

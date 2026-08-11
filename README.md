@@ -133,15 +133,13 @@ npm run test:e2e
 ```text
 src/
 ├── app/
-│   ├── (english)/        # Root layout (<html lang="en">) for / and /generator
+│   ├── [lang]/            # Validated locale layout (<html lang>) and shared product pages
 │   │   ├── layout.tsx
-│   │   ├── page.tsx        # /
-│   │   └── generator/page.tsx
-│   ├── es/                # Root layout (<html lang="es">) for /es and /es/generator
-│   │   ├── layout.tsx
-│   │   ├── page.tsx        # /es
-│   │   └── generator/page.tsx
-│   ├── fonts.ts           # Shared next/font setup for both root layouts
+│   │   ├── page.tsx        # /es (and internal /en for unprefixed English)
+│   │   ├── generator/page.tsx
+│   │   ├── checker/page.tsx
+│   │   └── [readySlug]/page.tsx
+│   ├── fonts.ts           # Shared next/font setup for the locale layout
 │   └── api/
 │       └── v1/
 │           └── generate/  # Internal generation route handler (same-origin, not a public product surface)
@@ -162,7 +160,7 @@ src/
 └── types/               # Shared favicon domain types
 ```
 
-The (english) route group and the es/ segment are independent Next.js root layouts (see [Route Groups](https://nextjs.org/docs/app/api-reference/file-conventions/route-groups)); the group name never appears in the URL. Legacy `/en` redirects are handled as static rules in `next.config.ts`; there is no proxy/middleware file.
+The validated `[lang]` tree is the one localized page implementation. A narrow `src/proxy.ts` internally rewrites only the known unprefixed English page routes to its `en` branch, so the browser continues to show canonical English URLs. Spanish routes use the `es` branch directly; the ready-workspace page validates its locale-specific slug. Legacy `/en` redirects are still handled as static rules in `next.config.ts`.
 
 Reusable implementation briefs can be kept under `prompts/`; permanent product decisions still belong in `idea.md`.
 

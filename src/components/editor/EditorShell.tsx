@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { motion, MotionConfig } from "motion/react";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { PreviewGrid } from "@/components/previews/PreviewGrid";
 import { ImageDropzone } from "@/components/upload/ImageDropzone";
-import { RangeControl, type RoleState } from "@/components/editor/RoleIconControls";
+import { Reveal } from "@/components/motion/Reveal";
+import { InlineAlert, ScalePaddingControls, type RoleState } from "@/components/editor/RoleIconControls";
 import { validateImageFile } from "@/lib/image/file-validation";
 import { generateFavicons, type GenerateResult } from "@/lib/api/generate-client";
 import { saveResult } from "@/lib/results/store";
@@ -224,14 +225,15 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
 
   return (
     <MotionConfig reducedMotion="user">
-    <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} aria-label={dictionary.editor.sectionLabel} className="mx-auto max-w-6xl space-y-4">
-      <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:p-6">
+    <section aria-label={dictionary.editor.sectionLabel} className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-[minmax(320px,520px)_1fr] lg:items-start lg:gap-x-6">
+      <div className="min-w-0 space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+      <Reveal className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:p-6">
         <div className="mb-7 flex items-center justify-between">
           <div>
             <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-orange-700">{dictionary.editor.regular.controlsLabel}</p>
             <h2 className="mt-1 text-lg font-semibold tracking-tight text-zinc-950">{dictionary.editor.regular.sourceLabel}</h2>
           </div>
-          <button type="button" disabled={isGenerating} onClick={handleRemove} className="rounded-md px-2 py-1.5 text-xs font-medium text-zinc-500 outline-none transition-colors hover:bg-zinc-100 hover:text-red-700 focus-visible:ring-2 focus-visible:ring-zinc-900 disabled:cursor-not-allowed disabled:opacity-50" aria-label={dictionary.editor.removeFile.replace("{filename}", selectedImage.file.name)}>{dictionary.editor.remove}</button>
+          <button type="button" disabled={isGenerating} onClick={handleRemove} className="rounded-lg px-2 py-1.5 text-xs font-medium text-zinc-500 outline-none transition-colors hover:bg-zinc-100 hover:text-red-700 focus-visible:ring-2 focus-visible:ring-zinc-900 disabled:cursor-not-allowed disabled:opacity-50" aria-label={dictionary.editor.removeFile.replace("{filename}", selectedImage.file.name)}>{dictionary.editor.remove}</button>
         </div>
 
         <div className="flex items-center gap-4 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
@@ -242,7 +244,7 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
             <p className="truncate font-mono text-xs font-medium text-zinc-800" title={selectedImage.file.name}>{selectedImage.file.name}</p>
             <p className="mt-1 text-xs text-zinc-500">{Math.max(1, Math.round(selectedImage.file.size / 1024))} KB</p>
           </div>
-          <label className={`cursor-pointer rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-sm outline-none hover:bg-zinc-50 focus-within:ring-2 focus-within:ring-zinc-900 ${isGenerating ? "pointer-events-none opacity-50" : ""}`}>
+          <label className={`cursor-pointer rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-sm outline-none hover:bg-zinc-50 focus-within:ring-2 focus-within:ring-zinc-900 ${isGenerating ? "pointer-events-none opacity-50" : ""}`}>
             {dictionary.editor.replace}
             <input type="file" accept="image/png,image/jpeg,image/svg+xml" disabled={isGenerating} className="sr-only" onChange={(event) => {
               const file = event.target.files?.[0];
@@ -256,12 +258,20 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
             }} />
           </label>
         </div>
-        {replaceError && <p role="alert" className="mt-2 text-xs font-medium text-red-700">{replaceError}</p>}
+        {replaceError && <InlineAlert className="mt-2 text-xs">{replaceError}</InlineAlert>}
         <p className="mt-3 text-xs leading-5 text-zinc-500">{dictionary.editor.regular.description}</p>
 
-        <fieldset disabled={isGenerating} className="mt-8 space-y-7 disabled:opacity-60">
-          <RangeControl id="scale-range" label={dictionary.editor.regular.scale} value={regularSettings.scale} min={50} max={150} onChange={(value) => updateRegularSetting("scale", value)} />
-          <RangeControl id="padding-range" label={dictionary.editor.regular.padding} value={regularSettings.padding} min={0} max={30} onChange={(value) => updateRegularSetting("padding", value)} />
+        <fieldset disabled={isGenerating} className="mt-6 space-y-6 rounded-xl border border-zinc-100 bg-zinc-50/70 p-4 disabled:opacity-60 sm:p-5">
+          <ScalePaddingControls
+            scaleId="scale-range"
+            paddingId="padding-range"
+            scaleLabel={dictionary.editor.regular.scale}
+            paddingLabel={dictionary.editor.regular.padding}
+            scale={regularSettings.scale}
+            padding={regularSettings.padding}
+            onScaleChange={(value) => updateRegularSetting("scale", value)}
+            onPaddingChange={(value) => updateRegularSetting("padding", value)}
+          />
 
           <fieldset>
             <legend className="mb-3 text-sm font-medium text-zinc-800">{dictionary.editor.regular.background}</legend>
@@ -278,9 +288,75 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
             </label>
           </fieldset>
         </fieldset>
+      </Reveal>
+
+      <Reveal delay={0.08} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:p-6">
+        <fieldset disabled={isGenerating} className="space-y-5 text-left disabled:opacity-60">
+          <legend className="mb-1 text-sm font-semibold text-zinc-950">{dictionary.editor.output.heading}</legend>
+          <div>
+            <label htmlFor="output-base-path" className="text-sm font-medium text-zinc-800">{dictionary.editor.output.basePath}</label>
+            <input
+              id="output-base-path"
+              type="text"
+              value={basePath}
+              onChange={(event) => { invalidateGeneration(); setBasePath(event.target.value); }}
+              className="mt-2 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-zinc-900"
+            />
+            <p className="mt-1.5 text-xs text-zinc-500">{dictionary.editor.output.basePathHelp}</p>
+            {basePathInvalid && <InlineAlert className="mt-1.5 text-xs">{dictionary.editor.output.basePathInvalid}</InlineAlert>}
+          </div>
+
+          <div>
+            <label htmlFor="output-version" className="text-sm font-medium text-zinc-800">{dictionary.editor.output.version}</label>
+            <input
+              id="output-version"
+              type="text"
+              value={version}
+              onChange={(event) => { invalidateGeneration(); setVersion(event.target.value); }}
+              className="mt-2 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-zinc-900"
+            />
+            <p className="mt-1.5 text-xs text-zinc-500">{dictionary.editor.output.versionHelp}</p>
+            {versionInvalid && <InlineAlert className="mt-1.5 text-xs">{dictionary.editor.output.versionInvalid}</InlineAlert>}
+          </div>
+
+          <div>
+            <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-zinc-700">
+              <input type="checkbox" checked={skipMetadataInjection} onChange={(event) => { invalidateGeneration(); setSkipMetadataInjection(event.target.checked); }} className="size-4 rounded border-zinc-300 accent-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-900" />
+              {dictionary.editor.output.skipMetadataInjection}
+            </label>
+            <p className="mt-1.5 text-xs leading-5 text-zinc-500">{dictionary.editor.output.skipMetadataInjectionHelp}</p>
+          </div>
+        </fieldset>
+
+        <div className="mt-8 border-t border-zinc-200 pt-8 text-center">
+          <button
+            type="button"
+            aria-disabled={isGenerating}
+            aria-busy={isGenerating}
+            onClick={() => {
+              if (!isGenerating) handleGenerate();
+            }}
+            className={`inline-flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-950 px-4 py-3 text-sm font-semibold text-white shadow-sm outline-none transition-colors hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 ${isGenerating ? "cursor-not-allowed bg-zinc-700 hover:bg-zinc-700" : ""}`}
+          >
+            <AnimatePresence initial={false}>
+              {isGenerating && (
+                <motion.span key="spinner" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" aria-hidden="true" />
+              )}
+            </AnimatePresence>
+            {isGenerating ? dictionary.editor.generating : dictionary.editor.generate}
+          </button>
+          <p aria-live="polite" className="sr-only">{isGenerating ? dictionary.generation.pendingAnnouncement : ""}</p>
+          <p className="mt-3 text-xs text-zinc-500">{dictionary.editor.exportNote}</p>
+
+          {generation.status === "error" && (
+            <InlineAlert className="mt-3 text-sm">{generation.message}</InlineAlert>
+          )}
+
+        </div>
+      </Reveal>
       </div>
 
-      <div>
+      <Reveal delay={0.06} className="min-w-0">
         <div className="mb-5">
           <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">{dictionary.editor.liveOutput}</p>
           <h2 className="mt-1 text-lg font-semibold tracking-tight text-zinc-950">{dictionary.editor.previews}</h2>
@@ -335,71 +411,8 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
           }}
           dictionary={dictionary.previews}
         />
-      </div>
-
-      <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:p-6">
-        <fieldset disabled={isGenerating} className="mx-auto max-w-xl space-y-5 text-left disabled:opacity-60">
-          <legend className="mb-1 text-sm font-semibold text-zinc-950">{dictionary.editor.output.heading}</legend>
-          <div>
-            <label htmlFor="output-base-path" className="text-sm font-medium text-zinc-800">{dictionary.editor.output.basePath}</label>
-            <input
-              id="output-base-path"
-              type="text"
-              value={basePath}
-              onChange={(event) => { invalidateGeneration(); setBasePath(event.target.value); }}
-              className="mt-2 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-zinc-900"
-            />
-            <p className="mt-1.5 text-xs text-zinc-500">{dictionary.editor.output.basePathHelp}</p>
-            {basePathInvalid && <p role="alert" className="mt-1.5 text-xs font-medium text-red-700">{dictionary.editor.output.basePathInvalid}</p>}
-          </div>
-
-          <div>
-            <label htmlFor="output-version" className="text-sm font-medium text-zinc-800">{dictionary.editor.output.version}</label>
-            <input
-              id="output-version"
-              type="text"
-              value={version}
-              onChange={(event) => { invalidateGeneration(); setVersion(event.target.value); }}
-              className="mt-2 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-zinc-900"
-            />
-            <p className="mt-1.5 text-xs text-zinc-500">{dictionary.editor.output.versionHelp}</p>
-            {versionInvalid && <p role="alert" className="mt-1.5 text-xs font-medium text-red-700">{dictionary.editor.output.versionInvalid}</p>}
-          </div>
-
-          <div>
-            <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-zinc-700">
-              <input type="checkbox" checked={skipMetadataInjection} onChange={(event) => { invalidateGeneration(); setSkipMetadataInjection(event.target.checked); }} className="size-4 rounded border-zinc-300 accent-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-900" />
-              {dictionary.editor.output.skipMetadataInjection}
-            </label>
-            <p className="mt-1.5 text-xs leading-5 text-zinc-500">{dictionary.editor.output.skipMetadataInjectionHelp}</p>
-          </div>
-        </fieldset>
-
-        <div className="mx-auto mt-8 max-w-sm border-t border-zinc-200 pt-8 text-center">
-          <button
-            type="button"
-            aria-disabled={isGenerating}
-            aria-busy={isGenerating}
-            onClick={() => {
-              if (!isGenerating) handleGenerate();
-            }}
-            className={`inline-flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-950 px-4 py-3 text-sm font-semibold text-white shadow-sm outline-none transition-colors hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 ${isGenerating ? "cursor-not-allowed bg-zinc-700 hover:bg-zinc-700" : ""}`}
-          >
-            {isGenerating && (
-              <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" aria-hidden="true" />
-            )}
-            {isGenerating ? dictionary.editor.generating : dictionary.editor.generate}
-          </button>
-          <p aria-live="polite" className="sr-only">{isGenerating ? dictionary.generation.pendingAnnouncement : ""}</p>
-          <p className="mt-3 text-xs text-zinc-500">{dictionary.editor.exportNote}</p>
-
-          {generation.status === "error" && (
-            <p role="alert" className="mt-3 text-sm font-medium text-red-700">{generation.message}</p>
-          )}
-
-        </div>
-      </div>
-    </motion.section>
+      </Reveal>
+    </section>
     </MotionConfig>
   );
 }
