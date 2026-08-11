@@ -8,6 +8,7 @@ import { generateStaticWebProfile } from "@/lib/export-profiles/static-web";
 import { getExportProfile } from "@/lib/export-profiles/profiles";
 import type { RoleSource } from "@/lib/export-profiles/nextjs";
 import { buildZip } from "@/lib/archive/zip";
+import { storeGeneratedResult, StorageConfigError, StorageUploadError } from "@/lib/storage/results-storage";
 import type { VariantSelection } from "@/types/favicon";
 
 export const runtime = "nodejs";
@@ -149,13 +150,24 @@ export async function POST(request: NextRequest) {
       throw new ApiError(422, "OUTPUT_TOO_LARGE", "The generated package exceeds the maximum output size.");
     }
 
-    return new NextResponse(new Uint8Array(zipBuffer), {
-      status: 200,
-      headers: {
-        "Content-Type": "application/zip",
-      "Content-Disposition": 'attachment; filename="favforge-favicon-package.zip"',
-      },
-    });
+    let result;
+    try {
+      result = await storeGeneratedResult(files, zipBuffer, {
+        hasRegularSvg: regular.sourceFormat === "svg",
+        hasDark: dark !== undefined,
+        output: settings.output,
+      });
+    } catch (error) {
+      if (error instanceof StorageConfigError) {
+        throw new ApiError(503, "STORAGE_UNAVAILABLE", "Favicon storage is not configured. Try again later.");
+      }
+      if (error instanceof StorageUploadError) {
+        throw new ApiError(502, "STORAGE_FAILED", "The generated package could not be stored. Try again.");
+      }
+      throw error;
+    }
+
+    return NextResponse.json({ result }, { status: 200 });
   } catch (error) {
     if (error instanceof ApiError) return apiErrorResponse(error);
     return apiErrorResponse(new ApiError(500, "INTERNAL_ERROR", "Unexpected error while generating the favicon package."));

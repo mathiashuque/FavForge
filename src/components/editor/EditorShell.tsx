@@ -189,7 +189,7 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
 
     if (result.status === "success") {
       try {
-        const resultId = await saveResult({ blob: result.blob, filename: "favforge-favicon-package.zip", hasRegularSvg: selectedImage.file.type === "image/svg+xml", hasDark: dark.mode === "dedicated", output: settings.output });
+        const resultId = await saveResult(result.result);
         router.push(`${readyPath(locale)}?result=${encodeURIComponent(resultId)}`);
       } catch {
         setGeneration({ status: "error", message: dictionary.generation.errors.storage });

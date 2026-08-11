@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateFavicons } from "./generate-client";
-import type { FaviconGenerationSettings } from "@/types/favicon";
+import type { FaviconGenerationSettings, StoredGenerationResult } from "@/types/favicon";
 
 const settings: FaviconGenerationSettings = {
   regular: { scale: 100, padding: 10, background: "#ffffff", transparent: false },
@@ -14,8 +14,20 @@ function makeImage() {
   return { image: new File(["source"], "logo.png", { type: "image/png" }) };
 }
 
-function jsonResponse(status: number, body: unknown, contentType = "application/json") {
-  return new Response(JSON.stringify(body), { status, headers: { "content-type": contentType } });
+function jsonResponse(status: number, body: unknown) {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+function validResult(overrides: Partial<StoredGenerationResult> = {}): StoredGenerationResult {
+  return {
+    assets: [{ path: "favicon.ico", url: "https://blob.example.com/results/abc/favicon.ico" }],
+    zipUrl: "https://blob.example.com/results/abc/favforge-favicon-package.zip",
+    expiresAt: Date.now() + 60 * 60 * 1000,
+    hasRegularSvg: false,
+    hasDark: false,
+    output: { basePath: "/", version: "", skipMetadataInjection: false },
+    ...overrides,
+  };
 }
 
 afterEach(() => {
@@ -25,7 +37,7 @@ afterEach(() => {
 describe("generateFavicons", () => {
   it("sends the exact multipart request without a manual content-type header", async () => {
     const files = makeImage();
-    const fetchMock = vi.fn().mockResolvedValue(new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { "content-type": "application/zip" } }));
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { result: validResult() }));
     vi.stubGlobal("fetch", fetchMock);
 
     await generateFavicons(files, settings);
@@ -47,7 +59,7 @@ describe("generateFavicons", () => {
 
   it("includes dedicated role files only when provided", async () => {
     const darkImage = new File(["dark"], "dark.png", { type: "image/png" });
-    const fetchMock = vi.fn().mockResolvedValue(new Response(new Uint8Array([1]), { status: 200, headers: { "content-type": "application/zip" } }));
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { result: validResult() }));
     vi.stubGlobal("fetch", fetchMock);
 
     await generateFavicons({ ...makeImage(), darkImage }, settings);
@@ -58,7 +70,7 @@ describe("generateFavicons", () => {
 
   it("forwards the abort signal", async () => {
     const controller = new AbortController();
-    const fetchMock = vi.fn().mockResolvedValue(new Response(new Uint8Array([1]), { status: 200, headers: { "content-type": "application/zip" } }));
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { result: validResult() }));
     vi.stubGlobal("fetch", fetchMock);
 
     await generateFavicons(makeImage(), settings, controller.signal);
@@ -66,30 +78,54 @@ describe("generateFavicons", () => {
     expect(fetchMock.mock.calls[0][1].signal).toBe(controller.signal);
   });
 
-  it("resolves a non-empty ZIP response as success", async () => {
-    const bytes = new Uint8Array([1, 2, 3, 4]);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(bytes, { status: 200, headers: { "content-type": "application/zip" } })));
+  it("resolves a well-formed JSON result as success", async () => {
+    const result = validResult();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, { result })));
 
-    const result = await generateFavicons(makeImage(), settings);
+    const outcome = await generateFavicons(makeImage(), settings);
 
-    expect(result.status).toBe("success");
-    if (result.status === "success") {
-      expect(result.blob.size).toBe(4);
+    expect(outcome.status).toBe("success");
+    if (outcome.status === "success") {
+      expect(outcome.result).toEqual(result);
     }
   });
 
-  it("treats a 200 response with the wrong content type as invalid", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(new Uint8Array([1, 2]), { status: 200, headers: { "content-type": "text/plain" } })));
+  it("treats a 200 response with a missing result field as invalid", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, {})));
 
     const result = await generateFavicons(makeImage(), settings);
     expect(result).toEqual({ status: "invalid-success-response" });
   });
 
-  it("treats a 200 response with an empty body as invalid", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(new Uint8Array([]), { status: 200, headers: { "content-type": "application/zip" } })));
+  it("treats a 200 response with a non-JSON body as invalid", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("not json", { status: 200, headers: { "content-type": "application/json" } })));
 
     const result = await generateFavicons(makeImage(), settings);
     expect(result).toEqual({ status: "invalid-success-response" });
+  });
+
+  it("rejects a result whose asset URL is not HTTPS", async () => {
+    const result = validResult({ assets: [{ path: "favicon.ico", url: "http://blob.example.com/favicon.ico" }] });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, { result })));
+
+    const outcome = await generateFavicons(makeImage(), settings);
+    expect(outcome).toEqual({ status: "invalid-success-response" });
+  });
+
+  it("rejects a result with an empty assets list", async () => {
+    const result = validResult({ assets: [] });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, { result })));
+
+    const outcome = await generateFavicons(makeImage(), settings);
+    expect(outcome).toEqual({ status: "invalid-success-response" });
+  });
+
+  it("rejects a result whose expiresAt is already in the past", async () => {
+    const result = validResult({ expiresAt: Date.now() - 1000 });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, { result })));
+
+    const outcome = await generateFavicons(makeImage(), settings);
+    expect(outcome).toEqual({ status: "invalid-success-response" });
   });
 
   it("parses a known, structurally valid API error", async () => {

@@ -1,8 +1,28 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { NextRequest } from "next/server";
-import { POST } from "./route";
 import { makeJpeg, makePng, makeSvg, makeUnsafeSvg } from "@/lib/image/test-fixtures";
 import type { FaviconGenerationSettings } from "@/types/favicon";
+import type { GeneratedFile } from "@/lib/export-profiles/nextjs";
+
+// The generation route delegates storage to `results-storage.ts`, which needs live Vercel Blob
+// credentials. Mock that exact boundary so this suite exercises validation/rendering/response
+// shaping without a real Blob store — per project policy there is no disk fallback to fall back to.
+vi.mock("@/lib/storage/results-storage", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/storage/results-storage")>("@/lib/storage/results-storage");
+  return {
+    ...actual,
+    storeGeneratedResult: vi.fn(async (files: GeneratedFile[], _zip: Buffer, meta: { hasRegularSvg: boolean; hasDark: boolean; output: unknown }) => ({
+      assets: files.map((file) => ({ path: file.path, url: `https://blob.example.com/results/mock/${file.path}` })),
+      zipUrl: "https://blob.example.com/results/mock/favforge-favicon-package.zip",
+      expiresAt: Date.now() + 60 * 60 * 1000,
+      hasRegularSvg: meta.hasRegularSvg,
+      hasDark: meta.hasDark,
+      output: meta.output,
+    })),
+  };
+});
+
+const { POST } = await import("./route");
 
 const regularSettings = { scale: 100, padding: 10, background: "#ffffff", transparent: false };
 
@@ -34,16 +54,24 @@ async function readErrorBody(response: Response) {
 }
 
 describe("POST /api/v1/generate", () => {
-  it("returns a ZIP with the correct headers for a valid PNG request", async () => {
+  it("returns a typed JSON result with signed asset and ZIP URLs for a valid PNG request", async () => {
     const form = await validForm();
     const response = await POST(buildRequest(form));
 
     expect(response.status).toBe(200);
-    expect(response.headers.get("Content-Type")).toBe("application/zip");
-    expect(response.headers.get("Content-Disposition")).toBe('attachment; filename="favforge-favicon-package.zip"');
+    expect(response.headers.get("Content-Type")).toContain("application/json");
 
-    const bytes = Buffer.from(await response.arrayBuffer());
-    expect(bytes.subarray(0, 4).toString("hex")).toBe("504b0304");
+    const body = await response.json();
+    expect(Array.isArray(body.result.assets)).toBe(true);
+    expect(body.result.assets.length).toBeGreaterThan(0);
+    for (const asset of body.result.assets) {
+      expect(typeof asset.path).toBe("string");
+      expect(asset.url.startsWith("https://")).toBe(true);
+    }
+    expect(body.result.zipUrl.startsWith("https://")).toBe(true);
+    expect(typeof body.result.expiresAt).toBe("number");
+    expect(body.result.hasRegularSvg).toBe(false);
+    expect(body.result.hasDark).toBe(false);
   });
 
   it("accepts a safe SVG source", async () => {
@@ -168,7 +196,8 @@ describe("POST /api/v1/generate", () => {
     form.set("profile", "figma");
     const response = await POST(buildRequest(form));
     expect(response.status).toBe(200);
-    expect(response.headers.get("Content-Disposition")).toContain("favforge-favicon-package.zip");
+    const body = await response.json();
+    expect(body.result.zipUrl).toContain("favforge-favicon-package.zip");
   });
 
   it("rejects an oversized image with 413", async () => {
@@ -207,7 +236,7 @@ describe("POST /api/v1/generate", () => {
     expect((await readErrorBody(response)).error.code).toBe("UNPROCESSABLE_IMAGE");
   });
 
-  it("produces byte-identical ZIP archives for identical requests", async () => {
+  it("produces the same set of generated asset paths for identical requests", async () => {
     const png = await makePng(20, 20);
     const buildForm = () => {
       const form = new FormData();
@@ -220,8 +249,21 @@ describe("POST /api/v1/generate", () => {
     const first = await POST(buildRequest(buildForm()));
     const second = await POST(buildRequest(buildForm()));
 
-    const firstBytes = Buffer.from(await first.arrayBuffer());
-    const secondBytes = Buffer.from(await second.arrayBuffer());
-    expect(firstBytes.equals(secondBytes)).toBe(true);
+    const firstBody = await first.json();
+    const secondBody = await second.json();
+    const firstPaths = firstBody.result.assets.map((asset: { path: string }) => asset.path).sort();
+    const secondPaths = secondBody.result.assets.map((asset: { path: string }) => asset.path).sort();
+    expect(firstPaths).toEqual(secondPaths);
+  });
+
+  it("returns a localized storage error and no ZIP fallback when Blob storage is unavailable", async () => {
+    const { storeGeneratedResult, StorageConfigError } = await import("@/lib/storage/results-storage");
+    vi.mocked(storeGeneratedResult).mockRejectedValueOnce(new StorageConfigError("not configured"));
+
+    const form = await validForm();
+    const response = await POST(buildRequest(form));
+    expect(response.status).toBe(503);
+    const body = await readErrorBody(response);
+    expect(body.error.code).toBe("STORAGE_UNAVAILABLE");
   });
 });

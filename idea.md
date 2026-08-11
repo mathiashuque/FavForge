@@ -10,7 +10,7 @@ It solves four related problems:
 
 1. **Generation** — create the files a modern website actually needs.
 2. **Previewing** — show how artwork behaves in browser tabs, search results, mobile home screens, and masked icon contexts.
-3. **Integration** — generate one universal web-root package, then provide browser-local, technology-specific setup instructions for HTML, React, Next.js, Rails, Node, Node CLI, Gulp, Grunt, and ASP.NET Core.
+3. **Integration** — generate one universal web-root package, then provide browser-local manual guidance and a repository-led AI installation prompt that adapt to the target project's real asset and metadata conventions.
 4. **Validation** — identify missing, incorrectly sized, or poorly configured favicons on an existing website.
 
 FavForge is inspired by tools such as RealFaviconGenerator, but it should have its own product experience, visual design, terminology, and implementation.
@@ -64,7 +64,7 @@ The frontend owns:
 - Calling the internal generation route for definitive processing.
 - Displaying validation and processing errors.
 - Downloading the returned package.
-- Showing framework-specific integration instructions.
+- Showing universal installation guidance and a repository-led AI installation prompt.
 
 ### Generation service (internal)
 
@@ -75,7 +75,7 @@ The internal generation route owns:
 - Decoding and normalizing source artwork safely.
 - Applying scale, padding, background, fit, and masking rules.
 - Generating all required raster and vector outputs.
-- Creating manifests and framework-specific instructions.
+- Creating manifests and universal installation instructions.
 - Packaging generated files into a ZIP.
 - Returning predictable error responses without leaking implementation details.
 - Inspecting existing sites in the future.
@@ -128,7 +128,7 @@ Favicons look simple, but modern websites require several formats, sizes, metada
 - Adjust padding, scale, background, and masking.
 - Generate a correct, reproducible output package.
 - Download everything as a ZIP.
-- Copy framework-specific setup instructions.
+- Copy universal installation markup and a repository-led AI installation prompt.
 - Check an existing website and diagnose favicon problems.
 
 The project demonstrates frontend product design, image processing, server-side generation, TypeScript, accessibility, validation, downloadable artifact generation, and developer experience without requiring unnecessary infrastructure.
@@ -192,7 +192,7 @@ Every export should answer: “What files do I put where, and what code do I nee
 
 ### Simple infrastructure, not overbuilt
 
-The frontend calls one internal generation route, but FavForge does not need microservices, a database, queues, or authentication for the first generation flow. Begin with a stateless generation route and introduce infrastructure only for a demonstrated need.
+The frontend calls one internal generation route, but FavForge does not need microservices, a database, queues, or user authentication for the generation flow. Generation computation itself remains stateless and synchronous; the one piece of infrastructure it now owns is a private Vercel Blob store used purely for short-lived result retention (see "Expiring result storage" below), not a job queue, database, or asynchronous processing pipeline. Introduce further infrastructure only for a demonstrated need.
 
 ### Opinionated defaults
 
@@ -390,7 +390,11 @@ Vercel Functions currently limit ordinary request and response bodies to 4.5 MB.
 - Keep generated favicon packages compact and stream the ZIP response where practical.
 - Measure worst-case archive sizes in integration tests.
 
-If larger sources become a real requirement, upload them directly to temporary object storage using a signed client upload and pass a short-lived asset reference to the generation function. Vercel Blob is a natural option, but it should not be introduced before it is needed.
+If larger sources become a real requirement, upload them directly to temporary object storage using a signed client upload and pass a short-lived asset reference to the generation function. This is distinct from output storage (see "Expiring result storage" below): source uploads are never stored today, and Vercel Blob should not be used for them before it is genuinely needed.
+
+### Expiring result storage
+
+A successful generation stores the rendered package (every generated asset plus the ZIP) — never the source upload, request payload, or any log of it — in a **private** Vercel Blob store, under a job prefix seeded with `crypto.randomUUID()` and an encoded creation timestamp (`results/<createdAtSeconds>-<uuid>/...`), so cleanup can compute expiry without a database while the objects stay unguessable. The generation route (`src/lib/storage/results-storage.ts`) signs a one-hour, GET-only URL scoped to each object's exact pathname and returns them in the JSON result; no signed PUT/delete URL is ever exposed to the browser, and the browser never uploads directly to Blob. If any upload or signing step fails partway through a job, already-uploaded objects for that job are deleted before the request fails, so no partial result is ever returned. An authenticated cron route, `GET /api/v1/cron/cleanup` (Bearer `CRON_SECRET`, scheduled via `vercel.json`), independently reclaims expired job objects — Blob deletion is best-effort/asynchronous, so signed-URL expiry (not cleanup timing) is what actually stops a URL from working after one hour. Cleanup paginates in bounded pages, treats a missing/already-deleted object as success, and only ever touches the `results/` prefix.
 
 ### Function and bundle limits
 
@@ -450,8 +454,9 @@ Relevant deployment references:
 
 - Rate limiting
 - Asynchronous generation jobs
-- Object storage for expiring downloads
 - Separate processing workers
+
+Expiring private object storage for generated output (with signed per-asset/ZIP URLs, an AI-installation-prompt copy action, and authenticated cleanup) has moved out of this phase — it is implemented; see "Expiring result storage" above.
 
 ## 13. Success criteria
 

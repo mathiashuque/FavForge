@@ -34,14 +34,31 @@ English is unprefixed; Spanish is served under `/es`. Legacy `/en`-prefixed URLs
 
 ## Generated packages
 
-The generator produces `favforge-favicon-package.zip`, a universal web-root package. It is held temporarily in the originating browser’s IndexedDB for up to one hour and opened in `/your-favicon-is-ready` (or `/es/tu-favicon-esta-listo`); the route itself is shareable only as an empty shell, not as a download link. Its contents depend on what was configured:
+The generator produces `favforge-favicon-package.zip`, a universal web-root package. A successful generation uploads every generated asset plus that ZIP to a **private** Vercel Blob store under an unguessable per-job prefix, and the generation route returns a typed JSON result with a one-hour, GET-only signed URL for each file. The browser stores only that typed result (URLs and metadata, never the file bytes) in IndexedDB for the same one hour, and opens it at `/your-favicon-is-ready` (or `/es/tu-favicon-esta-listo`); the route itself is shareable only as an empty shell, not as a download link. Package contents depend on what was configured:
 
 - `favicon.ico`, `favicon-96x96.png`, `apple-touch-icon.png`, `site.webmanifest`, and `web-app-manifest/` assets; `favicon.svg` and dedicated dark assets are included only when applicable.
-- `README.md` — universal web-root placement and matching markup. The ready workspace provides technology-specific placement and copyable setup code; React and Node make their public-directory/document assumptions explicit, Node CLI correctly explains that it has no browser favicon surface, and Gulp/Grunt are documented as build tools.
+- `README.md` — universal web-root placement and matching markup. The ready workspace provides one copyable universal markup block and manual guidance to locate the target project's actual public asset directory and shared metadata integration point.
 
-Every asset is rendered fresh from its own original source; identical uploads and settings produce byte-identical archives. Generated raster images embed a small creator-metadata tag by default (the same convention used by image editors); the "Skip metadata injection" output setting omits it. The source image's own embedded metadata, if any, is never carried into the output.
+Every asset is rendered fresh from its own original source; identical uploads and settings produce the same set of generated files. Generated raster images embed a small creator-metadata tag by default (the same convention used by image editors); the "Skip metadata injection" output setting omits it. The source image's own embedded metadata, if any, is never carried into the output.
 
-Generation happens through an internal, same-origin request handler under `src/app/api/v1/generate` — an implementation detail of the web app, not a published product surface. It is not documented for external or programmatic use, and this refactor does not add network-level access control to it (see [idea.md](idea.md) for the current security posture). The browser editor calls it through a small typed client (`src/lib/api/generate-client.ts`) that never trusts the response: it checks the success content type and body size, and validates the shape of any error before reading it. Invalid uploads or settings produce a localized, user-facing error message without exposing server details.
+Generation happens through an internal, same-origin request handler under `src/app/api/v1/generate` — an implementation detail of the web app, not a published product surface. It is not documented for external or programmatic use, and this refactor does not add network-level access control to it (see [idea.md](idea.md) for the current security posture). The browser editor calls it through a small typed client (`src/lib/api/generate-client.ts`) that never trusts the response: it validates the JSON result's shape, including that every asset/ZIP URL is HTTPS and that `expiresAt` is still in the future, and validates the shape of any error before reading it. Invalid uploads, settings, or storage failures produce a localized, user-facing error message without exposing server details or signed URLs. If Blob storage is not configured, generation fails with a clear localized error rather than falling back to any local/disk storage.
+
+### Copy AI installation prompt
+
+The ready workspace's **Copy AI installation prompt** button builds a localized brief for an external coding assistant (Codex, Claude Code, etc.). It contains `curl --fail --location` commands for each generated asset's signed URL, the ZIP URL as an optional single-file backup, and an explicit one-hour expiry warning. The receiving agent is instructed to inspect the target repository first, determine whether it is a browser-delivered project, discover its actual public asset directory and one shared metadata/head integration point, and then choose the appropriate installation mechanism from that evidence. The prompt is built by a pure module (`src/lib/ai-install-prompt.ts`) and never includes storage credentials, a write/delete URL, the browser-local result id, or an invented endpoint.
+
+### Object storage cleanup
+
+Stored job objects are deleted independently of signed-URL expiry (which is what actually stops a URL from resolving) by an authenticated cron route, `GET /api/v1/cron/cleanup`, requiring `Authorization: Bearer $CRON_SECRET`. `vercel.json` schedules it hourly. It paginates safely, deletes only expired job objects under the `results/` prefix, and treats a missing or already-deleted object as success (idempotent) — see `src/lib/storage/results-storage.ts`.
+
+### Required Vercel configuration
+
+Before deploying, create and connect a **private** Vercel Blob store and set:
+
+- `BLOB_READ_WRITE_TOKEN` — the store's read-write token, for preview and production environments.
+- `CRON_SECRET` — a strong random secret; Vercel Cron sends it automatically as `Authorization: Bearer $CRON_SECRET` for scheduled invocations.
+
+Both are server-only environment variables; they must never reach the client bundle.
 
 ## Favicon checker
 
@@ -69,7 +86,7 @@ Checking happens through an internal, same-origin route under `src/app/api/v1/ch
 ### Phase 2 (complete)
 
 - Server-side image generation
-- Framework-specific favicon exports and setup guides
+- Universal favicon assets with stack-agnostic manual installation guidance and a repository-led AI installation prompt
 - ZIP downloads
 - Manifest generation
 - Browser editor wired to server-side generation, with download and download-again
@@ -78,6 +95,8 @@ Checking happens through an internal, same-origin route under `src/app/api/v1/ch
 ### Phase 3
 
 - Existing-site favicon checker (complete — see "Favicon checker" above; requires an external/edge rate-limit configuration before production deployment)
+- Expiring private object storage and signed-URL result handoff (complete — see "Generated packages" above)
+- AI-installation-prompt copy action for coding assistants (complete — see "Copy AI installation prompt" above)
 - Favicon health score
 - Additional framework exports
 

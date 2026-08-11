@@ -26,7 +26,7 @@ This file is the canonical project instruction set for coding agents. Keep it co
 - The frontend may use local browser transformations for instant previews, but the internal generation route owns authoritative generation and export output.
 - `/api/v1/*` is a private, same-origin implementation detail for the browser app, not a public or versioned contract for external consumers — do not document, market, or invite direct/programmatic use of it. Still use consistent JSON errors and correct HTTP status and content types, since the frontend depends on that contract internally.
 - Run image processing in the Node.js runtime for Vercel compatibility with native tooling such as `sharp`; do not move it to the Edge runtime.
-- Keep generation stateless and synchronous until measured limits prove a need for storage, jobs, or workers.
+- Keep generation synchronous (no queues/workers) until measured limits prove a need for them. Generation itself computes nothing statefully, but a successful request now uploads the rendered package to a private Vercel Blob store and returns short-lived (one-hour) signed GET URLs instead of the raw ZIP; that object storage is retention-only infrastructure for result handoff, not a job queue or database, and it stores no user-uploaded source material.
 - Keep direct uploads at or below the documented 4 MB product limit. Validate limits in both the browser and the generation route.
 
 ## TypeScript and React
