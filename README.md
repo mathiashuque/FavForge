@@ -10,6 +10,8 @@ FavForge is a developer-focused favicon workspace for turning one source image i
 | `/es` | Product landing page | Spanish |
 | `/generator` | Upload, editor, previews, generation, and download | English |
 | `/es/generator` | Upload, editor, previews, generation, and download | Spanish |
+| `/checker` | Existing-site favicon checker | English |
+| `/es/checker` | Existing-site favicon checker | Spanish |
 
 English is unprefixed; Spanish is served under `/es`. Legacy `/en`-prefixed URLs permanently redirect to their unprefixed equivalents (`/en` → `/`, `/en/generator` → `/generator`, `/en/:path*` → `/:path*`), preserving any query string. `/` always renders the English landing page, even when the browser prefers Spanish — Spanish stays reachable through the language switcher and metadata alternates.
 
@@ -41,6 +43,21 @@ Every asset is rendered fresh from its own original source; identical uploads an
 
 Generation happens through an internal, same-origin request handler under `src/app/api/v1/generate` — an implementation detail of the web app, not a published product surface. It is not documented for external or programmatic use, and this refactor does not add network-level access control to it (see [idea.md](idea.md) for the current security posture). The browser editor calls it through a small typed client (`src/lib/api/generate-client.ts`) that never trusts the response: it checks the success content type and body size, and validates the shape of any error before reading it. Invalid uploads or settings produce a localized, user-facing error message without exposing server details.
 
+## Favicon checker
+
+`/checker` and `/es/checker` let a visitor enter any public website URL and get a stateless, evidence-based audit of its favicon setup — nothing is stored, and a report only exists in the active browser session. The checker fetches the page once, discovers `<link>`-declared icon/manifest URLs, fetches a bounded set of those assets, and reports:
+
+- **Classic and SVG favicon** — whether a declared SVG favicon is reachable and square, whether a declared 96×96 PNG favicon is reachable and correctly sized, and whether `favicon.ico` (declared or at the conventional root fallback) is reachable and includes 16×16, 32×32, and 48×48 frames.
+- **Search readiness** — whether a usable square icon (SVG, or raster at least 48×48) is available for search-result display; this is a plausibility check, not a guarantee of Google's behavior.
+- **Apple Touch icon** — whether `apple-touch-icon` is declared, reachable, square, and exactly 180×180, plus the page title likely used as the iOS home-screen label.
+- **Web app manifest / Android** — whether the manifest is declared, reachable, and valid JSON; whether it has non-empty name/short name/background/theme color fields; whether it declares reachable, correctly sized 192×192 and 512×512 icons; and whether a square maskable icon is present (missing maskable support is a warning, not a required failure).
+
+A report is "perfect" only when every required check passes with zero warnings or failures; otherwise the summary is "needs attention" (warnings only) or "incomplete" (at least one failure). Findings carry stable IDs, a category, a severity (`pass`/`warning`/`fail`/`info`), a localized message key the browser maps to its own dictionary copy, and optional short evidence (a normalized path or dimensions) — the server never returns raw HTML, raw manifest text, request headers, resolved IP addresses, or stack traces.
+
+Checking happens through an internal, same-origin route under `src/app/api/v1/check` (Node.js runtime) — not a published or documented API. Its remote-fetch boundary (`src/lib/checker/fetcher.ts`) is SSRF-safe by construction: it resolves DNS itself via a custom `lookup` function supplied to Node's `http`/`https` `request()`, rejects the request if every resolved address falls in a disallowed range (loopback, unspecified, RFC1918/private, link-local, CGNAT, multicast, reserved/documentation, or IPv4-mapped/private IPv6), and only then connects to a validated address — it never calls plain global `fetch()` for the outbound request, since that would re-resolve DNS after validation. Every redirect (capped at 3) is revalidated the same way before being followed. Requests carry no credentials, enforce a per-request timeout, a per-response byte cap, and a shared per-check time/asset budget (`src/lib/checker/limits.ts`), and the checker only ever fetches the submitted document, its declared icon/manifest URLs, and the conventional `/favicon.ico` fallback — it never crawls further, renders the page, or executes scripts. HTML `<link>` discovery uses `node-html-parser` (a small, dependency-light DOM parser) rather than ad-hoc regex; ICO frame directories are parsed directly from the well-documented fixed binary layout (no dependency needed); fetched images are decoded with the same guarded-`sharp` decode-bomb protections (`limitInputPixels`, `unlimited: false`) used for uploads, and SVG bytes are only ever scanned as text against the existing unsafe-content denylist — remote markup is never injected into FavForge's DOM. The browser client (`src/lib/api/check-client.ts`) mirrors the generation client's defensive posture: it validates response content type and report shape before rendering, and preserves the entered URL on error.
+
+**Before production deployment, configure an external/edge rate limit for `/api/v1/check`** (for example through Vercel's protection/rate-limiting configuration) — this repository does not implement one, and an in-process/in-memory limiter would not be effective across Vercel's distributed function instances. A passing checker report is an audit, not a certification: real browser, search-engine, and OS behavior can still vary.
+
 ## Planned features
 
 ### Phase 1
@@ -60,8 +77,8 @@ Generation happens through an internal, same-origin request handler under `src/a
 
 ### Phase 3
 
+- Existing-site favicon checker (complete — see "Favicon checker" above; requires an external/edge rate-limit configuration before production deployment)
 - Favicon health score
-- Existing-site favicon checker
 - Additional framework exports
 
 ## Tech stack
@@ -73,6 +90,7 @@ Generation happens through an internal, same-origin request handler under `src/a
 - Motion for React
 - Sharp for server-side image processing
 - Zod for runtime request validation
+- node-html-parser for bounded `<link>` discovery in the favicon checker
 - ESLint
 - Vitest
 - Playwright

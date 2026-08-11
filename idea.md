@@ -33,13 +33,16 @@ Browser
 │ Public routes                 │
 │ - / and /es (landing)         │
 │ - /generator and /es/generator│
-│ - /checker (future)           │
+│ - /checker and /es/checker    │
 │                               │
-│ Internal generation route     │
+│ Internal routes                │
+│ - /api/v1/generate            │
+│ - /api/v1/check               │
 │ - same-origin, browser-only   │
 │          │                    │
 │          ▼                    │
-│ Validation and image pipeline │
+│ Validation, image pipeline,   │
+│ and SSRF-safe remote fetcher  │
 └───────────────────────────────┘
 ```
 
@@ -278,9 +281,17 @@ On success, return `200 OK` with `Content-Type: application/zip` and a useful `C
 
 The first implementation should generate synchronously. An asynchronous job model should only be introduced if real processing time or deployment limits make synchronous responses unreliable.
 
-### Checker request — future
+### Checker request — implemented
 
-Accepts a public website URL and returns discovered favicon declarations, reachable files, dimensions, formats, and actionable findings. Like generation, this stays an internal route behind the browser Checker surface, not a remotely callable API. It requires strong protections against server-side request forgery and access to private network ranges.
+`POST /api/v1/check` accepts a small JSON body (`{ "url": string }`) naming a public website to audit, and returns a versioned report DTO with discovered favicon declarations, reachable/decodable/square/exact-size states, grouped findings, and safe preview asset URLs. Like generation, this stays an internal route behind the browser Checker surface (`/checker`, `/es/checker`), not a remotely callable API.
+
+The route is stateless and synchronous — no site, screenshot, report, HTML, or fetched image is stored; a report exists only in the requesting browser's active session. Its remote-fetch boundary (`src/lib/checker/fetcher.ts`) never uses plain global `fetch()` for the outbound request, because `fetch()`/undici would re-resolve DNS internally after any prior validation (a TOCTOU/DNS-rebinding gap). Instead it issues requests through Node's `http`/`https` `request()` with a custom `lookup` function: that function performs DNS resolution itself (`dns.promises.lookup`, all addresses), rejects the request outright if every resolved address falls in a disallowed range, and only then hands back a validated address for the actual socket connection — resolution and validation happen atomically at connect time, with no separate resolve-then-connect window. Disallowed ranges cover loopback, unspecified/"this network", RFC1918 private space, link-local, carrier-grade NAT (100.64.0.0/10), multicast, IANA reserved/documentation ranges, broadcast, and their IPv6 equivalents (loopback, unique-local `fc00::/7`, link-local `fe80::/10`, multicast, documentation `2001:db8::/32`, and IPv4-mapped addresses classified via their embedded IPv4). URLs with embedded credentials or a non-`http(s)` scheme are rejected before any network activity. Every redirect (capped at 3) is re-parsed and revalidated in full — scheme, credentials, hostname, and every resolved address — before being followed; there is no case where a redirect target connects without going through the same validated-lookup path.
+
+Every request enforces a timeout, a per-response byte cap, and the whole check shares one wall-clock budget across the document fetch and every subsequent asset fetch, capped at a fixed maximum number of asset fetches (`src/lib/checker/limits.ts`). The checker only ever fetches the submitted document, the asset URLs its `<link>` tags or web app manifest declare, and the conventional `/favicon.ico` root fallback — it never crawls further pages, follows CSS, executes scripts, or renders anything. HTML `<link>` discovery uses `node-html-parser` rather than ad-hoc regex, and only reads `rel`/`href`/`sizes`/`type` off `<link>` elements and text off `<title>` — remote markup is never injected into FavForge's own DOM. ICO frame directories are parsed directly from the fixed 6-byte-ICONDIR-plus-16-byte-entries binary layout (no dependency needed; `sharp` doesn't expose this bookkeeping). Fetched raster images are decoded through the same guarded-`sharp` pattern used for uploads (`limitInputPixels`, `unlimited: false`); fetched SVG bytes are only ever scanned as text against the existing unsafe-content denylist before an optional guarded decode for intrinsic size.
+
+The response never includes raw HTML, raw manifest text, request headers, resolved IP addresses, or stack traces — only the typed report DTO (final URL/origin, title, grouped findings with stable IDs/category/severity/message-key/optional safe evidence, summary counts/status, and safe preview asset URLs). The browser maps each finding's message key to its own localized dictionary copy; the server never supplies UI prose directly.
+
+**Before this route sees real traffic, an external/edge rate limit must be configured** (for example through Vercel's protection/rate-limiting configuration) — nothing in this route implements one, and an in-process/in-memory limiter would not be effective across Vercel's distributed function instances.
 
 ### Error format
 
@@ -350,8 +361,8 @@ Image processing and remote-site inspection handle hostile input. The internal g
 - Avoid persistent storage for the initial synchronous workflow.
 - Avoid logging source images or sensitive request bodies.
 - Return generated data directly and release temporary resources promptly.
-- Add rate limiting before this or the future Checker route see any real load.
-- Restrict remote checker requests to public HTTP/HTTPS destinations and revalidate redirects.
+- Add rate limiting before this or the Checker route see any real load — **neither route implements one yet**; both need an external/edge rate limit (for example Vercel's protection/rate-limiting configuration) configured before production traffic.
+- Restrict remote checker requests to public HTTP/HTTPS destinations and revalidate redirects — implemented in `src/lib/checker/url-safety.ts` and `src/lib/checker/fetcher.ts` (see the Checker request section above for the exact DNS-validation and redirect-revalidation mechanism).
 
 Authentication, keys, quotas, persistent jobs, and usage billing are future decisions, not Phase 1 requirements.
 
@@ -429,7 +440,7 @@ Relevant deployment references:
 ### Phase 3 — Validation and automation
 
 - Favicon health score
-- Existing-site favicon checker (a browser product surface, backed by another internal, browser-only route — not a callable API)
+- Existing-site favicon checker (complete — `/checker`, `/es/checker`, backed by the internal, browser-only `/api/v1/check` route; requires an external/edge rate-limit configuration before production traffic)
 - Safe remote URL inspection
 - Additional framework export profiles
 - Favicon format and integration guides
