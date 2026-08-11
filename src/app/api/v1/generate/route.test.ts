@@ -40,7 +40,7 @@ describe("POST /api/v1/generate", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toBe("application/zip");
-    expect(response.headers.get("Content-Disposition")).toBe('attachment; filename="favforge-nextjs.zip"');
+    expect(response.headers.get("Content-Disposition")).toBe('attachment; filename="favforge-favicon-package.zip"');
 
     const bytes = Buffer.from(await response.arrayBuffer());
     expect(bytes.subarray(0, 4).toString("hex")).toBe("504b0304");
@@ -163,12 +163,12 @@ describe("POST /api/v1/generate", () => {
     expect(response.status).toBe(200);
   });
 
-  it("rejects an unsupported profile with 400", async () => {
+  it("ignores an obsolete client profile field and keeps the universal package contract", async () => {
     const form = await validForm();
     form.set("profile", "figma");
     const response = await POST(buildRequest(form));
-    expect(response.status).toBe(400);
-    expect((await readErrorBody(response)).error.code).toBe("UNSUPPORTED_PROFILE");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Disposition")).toContain("favforge-favicon-package.zip");
   });
 
   it("rejects an oversized image with 413", async () => {

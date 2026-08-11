@@ -4,7 +4,9 @@ import { ApiError, apiErrorResponse } from "@/lib/api/response";
 import { MAX_UPLOAD_BYTES, MAX_ZIP_BYTES } from "@/lib/image/limits";
 import { parseFaviconRequestSettings } from "@/lib/image/settings";
 import { inspectSourceImage, type SourceFormat } from "@/lib/image/inspect";
-import { generateNextjsProfile, type RoleSource } from "@/lib/export-profiles/nextjs";
+import { generateStaticWebProfile } from "@/lib/export-profiles/static-web";
+import { getExportProfile } from "@/lib/export-profiles/profiles";
+import type { RoleSource } from "@/lib/export-profiles/nextjs";
 import { buildZip } from "@/lib/archive/zip";
 import type { VariantSelection } from "@/types/favicon";
 
@@ -106,16 +108,9 @@ export async function POST(request: NextRequest) {
 
     const imageField = getSingleField(formData, "image");
     const settingsField = getSingleField(formData, "settings");
-    const profileField = getSingleField(formData, "profile");
 
     if (typeof settingsField !== "string") {
       throw new ApiError(400, "INVALID_FIELD_KIND", 'The "settings" field must be a JSON string.');
-    }
-    if (typeof profileField !== "string") {
-      throw new ApiError(400, "INVALID_FIELD_KIND", 'The "profile" field must be a string.');
-    }
-    if (profileField !== "nextjs") {
-      throw new ApiError(400, "UNSUPPORTED_PROFILE", 'Only the "nextjs" profile is supported.');
     }
 
     let parsedSettingsJson: unknown;
@@ -134,7 +129,7 @@ export async function POST(request: NextRequest) {
     const apple = await resolveInheritingSource(formData, "appleImage", settings.apple.icon, regular);
     const manifestIcon = await resolveInheritingSource(formData, "manifestImage", settings.manifest.icon, regular);
 
-    const files = await generateNextjsProfile({
+    const files = await generateStaticWebProfile(getExportProfile("static"), {
       regular,
       dark,
       apple: { ...apple, appName: settings.apple.appName },
@@ -158,7 +153,7 @@ export async function POST(request: NextRequest) {
       status: 200,
       headers: {
         "Content-Type": "application/zip",
-        "Content-Disposition": 'attachment; filename="favforge-nextjs.zip"',
+      "Content-Disposition": 'attachment; filename="favforge-favicon-package.zip"',
       },
     });
   } catch (error) {

@@ -10,7 +10,7 @@ It solves four related problems:
 
 1. **Generation** — create the files a modern website actually needs.
 2. **Previewing** — show how artwork behaves in browser tabs, search results, mobile home screens, and masked icon contexts.
-3. **Integration** — provide the generated files and setup instructions for the selected framework, starting with Next.js.
+3. **Integration** — generate one universal web-root package, then provide browser-local, technology-specific setup instructions for HTML, React, Next.js, Rails, Node, Node CLI, Gulp, Grunt, and ASP.NET Core.
 4. **Validation** — identify missing, incorrectly sized, or poorly configured favicons on an existing website.
 
 FavForge is inspired by tools such as RealFaviconGenerator, but it should have its own product experience, visual design, terminology, and implementation.
@@ -106,7 +106,7 @@ src/
 │   └── upload/
 ├── lib/
 │   ├── api/                         # Internal response/error contract and browser generation client
-│   ├── export-profiles/             # Next.js and future profiles
+│   ├── export-profiles/             # Next.js and supported static-web profiles
 │   ├── i18n/                        # Locale config, dictionaries, and route-path helpers
 │   ├── image/                       # Validation and processing pipeline
 │   └── archive/                     # ZIP assembly

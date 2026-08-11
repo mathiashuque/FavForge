@@ -2,13 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { motion, MotionConfig } from "motion/react";
 import { PreviewGrid } from "@/components/previews/PreviewGrid";
 import { ImageDropzone } from "@/components/upload/ImageDropzone";
 import { RangeControl, type RoleState } from "@/components/editor/RoleIconControls";
 import { validateImageFile } from "@/lib/image/file-validation";
 import { generateFavicons, type GenerateResult } from "@/lib/api/generate-client";
+import { saveResult } from "@/lib/results/store";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
+import type { Locale } from "@/lib/i18n/config";
+import { readyPath } from "@/lib/i18n/routes";
 import type { FaviconGenerationSettings, IconSettings } from "@/types/favicon";
 
 type SelectedImage = { file: File; url: string };
@@ -16,34 +20,13 @@ type SelectedImage = { file: File; url: string };
 type GenerationState =
   | { status: "idle" }
   | { status: "pending" }
-  | { status: "success"; zipUrl: string }
   | { status: "error"; message: string };
 
-const GENERATED_PACKAGE_PATHS = [
-  "app/favicon.ico",
-  "app/icon.png",
-  "app/apple-icon.png",
-  "public/icons/icon-192.png",
-  "public/icons/icon-512.png",
-  "public/icons/icon-maskable-512.png",
-  "public/manifest.webmanifest",
-  "README.md",
-];
-
-const DOWNLOAD_FILENAME = "favforge-nextjs.zip";
 const MAX_NAME_LENGTH = 60;
 const MAX_SHORT_NAME_LENGTH = 30;
 const BASE_PATH_PATTERN = /^\/\S*$/;
 const VERSION_PATTERN = /^[A-Za-z0-9._-]*$/;
 
-function triggerDownload(url: string, filename: string) {
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-}
 
 function describeGenerationError(result: Exclude<GenerateResult, { status: "success" } | { status: "aborted" }>, dictionary: Dictionary["generation"]) {
   if (result.status === "api-error") {
@@ -63,9 +46,10 @@ const defaultSettings: IconSettings = {
   transparent: false,
 };
 
-type EditorShellProps = { dictionary: Dictionary };
+type EditorShellProps = { locale: Locale; dictionary: Dictionary };
 
-export function EditorShell({ dictionary }: EditorShellProps) {
+export function EditorShell({ locale, dictionary }: EditorShellProps) {
+  const router = useRouter();
   const [selectedImage, setSelectedImage] = useState<SelectedImage | null>(null);
   const [regularSettings, setRegularSettings] = useState<IconSettings>(defaultSettings);
   const [replaceError, setReplaceError] = useState<string | null>(null);
@@ -117,10 +101,7 @@ export function EditorShell({ dictionary }: EditorShellProps) {
   }, []);
 
   function invalidateGeneration() {
-    setGeneration((current) => {
-      if (current.status === "success") URL.revokeObjectURL(current.zipUrl);
-      return { status: "idle" };
-    });
+    setGeneration({ status: "idle" });
   }
 
   function handleFileSelect(file: File) {
@@ -169,10 +150,7 @@ export function EditorShell({ dictionary }: EditorShellProps) {
   async function handleGenerate() {
     if (!selectedImage || generation.status === "pending") return;
 
-    setGeneration((current) => {
-      if (current.status === "success") URL.revokeObjectURL(current.zipUrl);
-      return { status: "pending" };
-    });
+    setGeneration({ status: "pending" });
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -209,9 +187,12 @@ export function EditorShell({ dictionary }: EditorShellProps) {
     if (result.status === "aborted") return;
 
     if (result.status === "success") {
-      const zipUrl = URL.createObjectURL(result.blob);
-      triggerDownload(zipUrl, DOWNLOAD_FILENAME);
-      setGeneration({ status: "success", zipUrl });
+      try {
+        const resultId = await saveResult({ blob: result.blob, filename: "favforge-favicon-package.zip", hasRegularSvg: selectedImage.file.type === "image/svg+xml", hasDark: dark.mode === "dedicated", output: settings.output });
+        router.push(`${readyPath(locale)}?result=${encodeURIComponent(resultId)}`);
+      } catch {
+        setGeneration({ status: "error", message: dictionary.generation.errors.storage });
+      }
       return;
     }
 
@@ -416,21 +397,6 @@ export function EditorShell({ dictionary }: EditorShellProps) {
             <p role="alert" className="mt-3 text-sm font-medium text-red-700">{generation.message}</p>
           )}
 
-          {generation.status === "success" && (
-            <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-left">
-              <p className="text-sm font-semibold text-emerald-900">{dictionary.generation.readyHeading}</p>
-              <a href={generation.zipUrl} download={DOWNLOAD_FILENAME} className="mt-1 inline-block text-sm font-medium text-emerald-800 underline decoration-emerald-400 underline-offset-4 hover:text-emerald-950">
-                {dictionary.generation.downloadAgain}
-              </a>
-              <p className="mt-3 text-xs font-medium uppercase tracking-wide text-emerald-800">{dictionary.generation.filesHeading}</p>
-              <ul className="mt-1.5 space-y-0.5 font-mono text-xs text-emerald-900">
-                {GENERATED_PACKAGE_PATHS.map((path) => (
-                  <li key={path}>{path}</li>
-                ))}
-              </ul>
-              <p className="mt-3 text-xs text-emerald-800">{dictionary.generation.readmeNote}</p>
-            </div>
-          )}
         </div>
       </div>
     </motion.section>

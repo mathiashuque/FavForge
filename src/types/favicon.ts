@@ -41,3 +41,5 @@ export type FaviconGenerationSettings = {
 };
 
 export type FaviconRole = "dark" | "apple" | "manifest";
+
+export type ExportProfileId = "static" | "nextjs" | "react" | "rails" | "node" | "aspnet";

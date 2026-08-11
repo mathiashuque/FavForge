@@ -42,7 +42,7 @@ describe("generateFavicons", () => {
     expect(body.get("appleImage")).toBeNull();
     expect(body.get("manifestImage")).toBeNull();
     expect(body.get("settings")).toBe(JSON.stringify(settings));
-    expect(body.get("profile")).toBe("nextjs");
+    expect(body.get("profile")).toBeNull();
   });
 
   it("includes dedicated role files only when provided", async () => {

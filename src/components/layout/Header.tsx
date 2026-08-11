@@ -8,9 +8,11 @@ type HeaderProps = {
   locale: Locale;
   surface: Surface;
   dictionary: Dictionary["navigation"];
+  query?: string;
 };
 
-export function Header({ locale, surface, dictionary }: HeaderProps) {
+export function Header({ locale, surface, dictionary, query }: HeaderProps) {
+  const localizedSurfacePath = (targetLocale: Locale) => `${surfacePath(targetLocale, surface)}${query ? `?${query}` : ""}`;
   return (
     <>
       <a
@@ -53,7 +55,7 @@ export function Header({ locale, surface, dictionary }: HeaderProps) {
             )}
             <div className="flex rounded-lg bg-zinc-100 p-1" aria-label={dictionary.language}>
               <Link
-                href={surfacePath("en", surface)}
+                href={localizedSurfacePath("en")}
                 hrefLang="en"
                 lang="en"
                 aria-label={dictionary.english}
@@ -63,7 +65,7 @@ export function Header({ locale, surface, dictionary }: HeaderProps) {
                 EN
               </Link>
               <Link
-                href={surfacePath("es", surface)}
+                href={localizedSurfacePath("es")}
                 hrefLang="es"
                 lang="es"
                 aria-label={dictionary.spanish}

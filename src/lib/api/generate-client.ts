@@ -41,7 +41,6 @@ export async function generateFavicons(files: GenerateFiles, settings: FaviconGe
   if (files.appleImage) formData.append("appleImage", files.appleImage);
   if (files.manifestImage) formData.append("manifestImage", files.manifestImage);
   formData.append("settings", JSON.stringify(settings));
-  formData.append("profile", "nextjs");
 
   let response: Response;
   try {

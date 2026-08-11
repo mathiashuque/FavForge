@@ -26,20 +26,16 @@ English is unprefixed; Spanish is served under `/es`. Legacy `/en`-prefixed URLs
 - Light/dark browser tab and search-result previews, an iOS home-screen preview, and an Android home-screen preview with a maskable safe-area visualization
 - Responsive layouts with accessible form controls, a keyboard-visible skip link, and surface-aware language switching
 - Reduced-motion-aware transitions powered by Motion
-- Server-side favicon generation, producing a downloadable Next.js favicon package (ICO, PNG icons, web manifest, and integration README) from validated PNG, JPEG, or SVG sources for each configured role
+- Server-side generation of one universal web-root favicon package, followed by a browser-local setup workspace for HTML, React, Next.js, Rails, Node, Node CLI, Gulp, Grunt, and ASP.NET Core
 - Output settings before the Generate button: a root-relative favicon path prefix applied to the manifest's icon URLs, an optional cache-busting version string appended to those URLs, and a toggle to skip embedding FavForge's creator metadata in generated raster images
 - The editor's Generate button triggers that processing directly: it disables the source and setting controls during generation, downloads the resulting ZIP automatically, and offers an accessible "download again" link and package summary — with localized pending, success, and error feedback and no lost editor state on failure
 
-## Generated package
+## Generated packages
 
-The generator produces a `favforge-nextjs.zip` archive. Its contents depend on what was configured:
+The generator produces `favforge-favicon-package.zip`, a universal web-root package. It is held temporarily in the originating browser’s IndexedDB for up to one hour and opened in `/your-favicon-is-ready` (or `/es/tu-favicon-esta-listo`); the route itself is shareable only as an empty shell, not as a download link. Its contents depend on what was configured:
 
-- `app/favicon.ico`, `app/icon.png` — always generated from the regular icon; `app/icon.svg` is added only when the regular source is a valid SVG.
-- `app/icons/icon-dark.png` (and `app/icons/icon-dark.svg` when that source is SVG) — added only when a dedicated dark icon was configured. Next.js's file-convention icon discovery does not conditionally serve this by `prefers-color-scheme`, so the generated README documents the exact `metadata.icons` entries needed to wire it up.
-- `app/apple-icon.png` — always generated (from the dedicated Apple source, or the regular icon when inherited), always with an opaque background.
-- `public/icons/icon-192.png`, `public/icons/icon-512.png`, `public/icons/icon-maskable-512.png` — always generated from the configured manifest icon source; the maskable variant always uses an opaque, safe-area background regardless of the transparency setting.
-- `public/manifest.webmanifest` — `name`, `short_name` (falls back to `name` when blank), `background_color`, and `theme_color` reflect the manifest settings. Icon `src` URLs are prefixed with the configured favicon path (default `/`) and suffixed with `?v=<version>` when a version string is set.
-- `README.md` — file placement, manifest linking, dark-icon wiring (when applicable), the configured favicon path/version (when non-default), embedded-metadata behavior, and background-transparency notes, generated to match the actual archive contents.
+- `favicon.ico`, `favicon-96x96.png`, `apple-touch-icon.png`, `site.webmanifest`, and `web-app-manifest/` assets; `favicon.svg` and dedicated dark assets are included only when applicable.
+- `README.md` — universal web-root placement and matching markup. The ready workspace provides technology-specific placement and copyable setup code; React and Node make their public-directory/document assumptions explicit, Node CLI correctly explains that it has no browser favicon surface, and Gulp/Grunt are documented as build tools.
 
 Every asset is rendered fresh from its own original source; identical uploads and settings produce byte-identical archives. Generated raster images embed a small creator-metadata tag by default (the same convention used by image editors); the "Skip metadata injection" output setting omits it. The source image's own embedded metadata, if any, is never carried into the output.
 
@@ -56,7 +52,7 @@ Generation happens through an internal, same-origin request handler under `src/a
 ### Phase 2 (complete)
 
 - Server-side image generation
-- Next.js favicon export
+- Framework-specific favicon exports and setup guides
 - ZIP downloads
 - Manifest generation
 - Browser editor wired to server-side generation, with download and download-again

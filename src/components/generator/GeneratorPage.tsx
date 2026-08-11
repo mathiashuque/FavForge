@@ -17,7 +17,7 @@ export function GeneratorPage({ locale, dictionary }: GeneratorPageProps) {
             <h1 className="text-2xl font-semibold tracking-[-0.03em] text-zinc-950 sm:text-3xl">{dictionary.generator.title}</h1>
             <p className="mt-3 text-sm leading-6 text-zinc-600 sm:text-base">{dictionary.generator.description}</p>
           </section>
-          <EditorShell dictionary={dictionary} />
+          <EditorShell locale={locale} dictionary={dictionary} />
         </Container>
       </main>
     </>

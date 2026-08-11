@@ -1,4 +1,5 @@
 import type { Locale } from "@/lib/i18n/config";
+import type { Technology } from "@/lib/setup-guides";
 
 type CapabilityItem = { title: string; description: string };
 
@@ -132,11 +133,13 @@ export type Dictionary = {
       OUTPUT_TOO_LARGE: string;
       INTERNAL_ERROR: string;
       INVALID_SETTINGS: string;
+      storage: string;
       genericApi: string;
       network: string;
       invalidResponse: string;
     };
   };
+  ready: { metadata: { title: string; description: string }; heading: string; description: string; download: string; startAnother: string; recoveryHeading: string; recoveryDescription: string; tabs: Record<Technology, string>; steps: Record<Technology, { placement: string; note: string }>; copy: string; copied: string; copyError: string; platformNote: string };
   previews: {
     browserTab: string;
     siteTitle: string;
@@ -238,7 +241,7 @@ const dictionaries: Record<Locale, Dictionary> = {
       sectionLabel: "Favicon editor",
       generate: "Generate favicon package",
       generating: "Generating…",
-      exportNote: "Generates a complete Next.js package: favicon.ico, app icons, a web manifest, and a setup README.",
+      exportNote: "Generates a complete, framework-matched package with icons, a web manifest, and setup guidance.",
       liveOutput: "Live output",
       previews: "Previews",
       remove: "Remove",
@@ -335,11 +338,13 @@ const dictionaries: Record<Locale, Dictionary> = {
         OUTPUT_TOO_LARGE: "The resulting package exceeded the supported download size. Try simpler artwork or another source.",
         INTERNAL_ERROR: "Generation failed on the server. Please retry.",
         INVALID_SETTINGS: "Some of your settings were invalid. Review the highlighted fields and try again.",
+        storage: "FavForge could not save this package in your browser. Please retry.",
         genericApi: "The generation request was invalid. Review your source and settings.",
         network: "FavForge could not reach the generation service. Check your connection and retry.",
         invalidResponse: "FavForge received an invalid response. Please retry.",
       },
     },
+    ready: { metadata: { title: "Your favicon is ready — FavForge", description: "Download your favicon package and follow setup steps for your technology." }, heading: "Your favicon is ready", description: "Download the package, then choose your technology for exact setup steps.", download: "Download favicon package", startAnother: "Start another favicon", recoveryHeading: "Your package is no longer available", recoveryDescription: "This temporary browser-local result may have expired. Generate a new package to continue.", tabs: { html: "HTML", react: "React", nextjs: "Next.js", rails: "Ruby on Rails", node: "Node", "node-cli": "Node CLI", gulp: "Gulp", grunt: "Grunt", aspnet: "ASP.NET Core" }, steps: { html: { placement: "Extract the package into your static site's web root.", note: "Add this markup to the document head." }, react: { placement: "Copy assets into your toolchain's public or static directory.", note: "React does not prescribe a document/head file; use your toolchain's convention." }, nextjs: { placement: "Copy the universal package assets into public/.", note: "Use explicit metadata rather than App Router file conventions." }, rails: { placement: "Copy assets into public/.", note: "Add markup to app/views/layouts/application.html.erb." }, node: { placement: "Copy assets into the public directory served by your Node server.", note: "This assumes your server renders an HTML document." }, "node-cli": { placement: "A terminal-only Node CLI has no browser favicon surface.", note: "Use the guide for its web documentation or companion web app instead." }, gulp: { placement: "Copy assets from your static source into the built site root.", note: "Gulp is a build tool; add markup in the generated site's document template." }, grunt: { placement: "Copy assets from your static source into the built site root.", note: "Grunt is a build tool; add markup in the generated site's document template." }, aspnet: { placement: "Copy assets into wwwroot/.", note: "Add markup to Views/Shared/_Layout.cshtml or your shared Razor layout." } }, copy: "Copy code", copied: "Code copied.", copyError: "Couldn’t copy code. Select and copy it manually.", platformNote: "Favicon behavior varies by browser; verify the deployed site." },
     previews: {
       browserTab: "Browser tab",
       siteTitle: "My awesome website",
@@ -449,7 +454,7 @@ const dictionaries: Record<Locale, Dictionary> = {
       sectionLabel: "Editor de favicon",
       generate: "Generar paquete de favicons",
       generating: "Generando…",
-      exportNote: "Genera un paquete completo para Next.js: favicon.ico, íconos de la app, un manifest y un README de configuración.",
+      exportNote: "Genera un paquete completo para el framework elegido, con íconos, manifest y guía de configuración.",
       liveOutput: "Resultado en vivo",
       previews: "Previsualizaciones",
       remove: "Eliminar",
@@ -546,11 +551,13 @@ const dictionaries: Record<Locale, Dictionary> = {
         OUTPUT_TOO_LARGE: "El paquete resultante superó el tamaño de descarga admitido. Prueba con un diseño más simple u otra imagen.",
         INTERNAL_ERROR: "La generación falló en el servidor. Vuelve a intentarlo.",
         INVALID_SETTINGS: "Algunos de tus ajustes no eran válidos. Revisa los campos indicados e inténtalo de nuevo.",
+        storage: "FavForge no pudo guardar este paquete en tu navegador. Vuelve a intentarlo.",
         genericApi: "La solicitud de generación no es válida. Revisa tu imagen de origen y la configuración.",
         network: "FavForge no pudo conectarse al servicio de generación. Revisa tu conexión e inténtalo de nuevo.",
         invalidResponse: "FavForge recibió una respuesta no válida. Vuelve a intentarlo.",
       },
     },
+    ready: { metadata: { title: "Tu favicon está listo — FavForge", description: "Descarga tu paquete de favicon y sigue los pasos para tu tecnología." }, heading: "Tu favicon está listo", description: "Descarga el paquete y luego elige tu tecnología para ver los pasos exactos.", download: "Descargar paquete de favicon", startAnother: "Crear otro favicon", recoveryHeading: "Tu paquete ya no está disponible", recoveryDescription: "Este resultado temporal del navegador puede haber vencido. Genera un paquete nuevo para continuar.", tabs: { html: "HTML", react: "React", nextjs: "Next.js", rails: "Ruby on Rails", node: "Node", "node-cli": "Node CLI", gulp: "Gulp", grunt: "Grunt", aspnet: "ASP.NET Core" }, steps: { html: { placement: "Extrae el paquete en la raíz web de tu sitio estático.", note: "Agrega este marcado al head del documento." }, react: { placement: "Copia los assets al directorio public o static de tu herramienta.", note: "React no define un archivo de documento/head; usa la convención de tu herramienta." }, nextjs: { placement: "Copia los assets universales a public/.", note: "Usa metadata explícita en lugar de convenciones de archivos de App Router." }, rails: { placement: "Copia los assets a public/.", note: "Agrega el marcado a app/views/layouts/application.html.erb." }, node: { placement: "Copia los assets al directorio público que sirve tu servidor Node.", note: "Esto supone que tu servidor renderiza un documento HTML." }, "node-cli": { placement: "Un Node CLI solo de terminal no tiene una superficie de favicon en el navegador.", note: "Usa la guía para su documentación web o aplicación web complementaria." }, gulp: { placement: "Copia los assets desde la fuente estática hasta la raíz del sitio compilado.", note: "Gulp es una herramienta de compilación; agrega el marcado en la plantilla del sitio generado." }, grunt: { placement: "Copia los assets desde la fuente estática hasta la raíz del sitio compilado.", note: "Grunt es una herramienta de compilación; agrega el marcado en la plantilla del sitio generado." }, aspnet: { placement: "Copia los assets a wwwroot/.", note: "Agrega el marcado a Views/Shared/_Layout.cshtml o tu layout Razor compartido." } }, copy: "Copiar código", copied: "Código copiado.", copyError: "No se pudo copiar el código. Selecciónalo y cópialo manualmente.", platformNote: "El comportamiento de favicon varía según el navegador; verifica el sitio desplegado." },
     previews: {
       browserTab: "Pestaña del navegador",
       siteTitle: "Mi sitio web increíble",
