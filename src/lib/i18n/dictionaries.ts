@@ -23,6 +23,7 @@ export type Dictionary = {
     features: string;
     package: string;
     openGenerator: string;
+    checkFavicon: string;
     language: string;
     english: string;
     spanish: string;
@@ -160,6 +161,46 @@ export type Dictionary = {
     ios: { heading: string; homeLabel: string; artworkAlt: string };
     android: { heading: string; homeLabel: string; maskableLabel: string; safeArea: string; artworkAlt: string };
   };
+  checker: {
+    metadata: { title: string; description: string };
+    eyebrow: string;
+    title: string;
+    description: string;
+    form: {
+      urlLabel: string;
+      urlPlaceholder: string;
+      urlHelp: string;
+      urlInvalid: string;
+      submit: string;
+      submitting: string;
+    };
+    whatWeCheck: {
+      heading: string;
+      items: [CapabilityItem, CapabilityItem, CapabilityItem, CapabilityItem];
+    };
+    pendingAnnouncement: string;
+    errors: {
+      INVALID_URL: string;
+      BLOCKED_DESTINATION: string;
+      UNREACHABLE_TARGET: string;
+      FETCH_TIMEOUT: string;
+      RESPONSE_TOO_LARGE: string;
+      INTERNAL_ERROR: string;
+      network: string;
+      invalidResponse: string;
+    };
+    result: {
+      summaryHeading: { perfect: string; "needs-attention": string; incomplete: string };
+      summaryDescription: { perfect: string; "needs-attention": string; incomplete: string };
+      checkAnother: string;
+      showDetails: string;
+      showLess: string;
+      categories: { classic: string; search: string; apple: string; manifest: string };
+      severity: { pass: string; warning: string; fail: string; info: string };
+      findings: Record<string, string>;
+      previews: { heading: string; browser: string; search: string; ios: string; android: string; noPreview: string; disclaimer: string };
+    };
+  };
 };
 
 const dictionaries: Record<Locale, Dictionary> = {
@@ -170,6 +211,7 @@ const dictionaries: Record<Locale, Dictionary> = {
       features: "Features",
       package: "Package",
       openGenerator: "Open generator",
+      checkFavicon: "Check a site",
       language: "Language",
       english: "English",
       spanish: "Spanish",
@@ -375,6 +417,128 @@ const dictionaries: Record<Locale, Dictionary> = {
         artworkAlt: "Web app manifest icon preview",
       },
     },
+    checker: {
+      metadata: {
+        title: "FavForge — Favicon checker",
+        description: "Enter your website's URL and get an evidence-based report on your favicon files, search readiness, Apple Touch icon, and web app manifest.",
+      },
+      eyebrow: "Favicon checker",
+      title: "Is your favicon actually working?",
+      description: "Enter a public website URL and FavForge will fetch its page, favicon files, and manifest to report exactly what's declared, reachable, and correctly sized.",
+      form: {
+        urlLabel: "Website URL",
+        urlPlaceholder: "https://example.com",
+        urlHelp: "Enter a public website address. We only check what your page and manifest already declare.",
+        urlInvalid: "Enter a website address starting with https:// or http://.",
+        submit: "Check favicon",
+        submitting: "Checking…",
+      },
+      whatWeCheck: {
+        heading: "What we check",
+        items: [
+          {
+            title: "Favicon files and formats",
+            description: "Whether an SVG favicon, a 96×96 PNG, and a classic .ico with 16, 32, and 48 pixel frames are declared, reachable, and correctly sized.",
+          },
+          {
+            title: "Search-result readiness",
+            description: "Whether your page links a square icon search engines can plausibly use — this is not a guarantee Google will display it.",
+          },
+          {
+            title: "iOS home screen icon",
+            description: "Whether an apple-touch-icon is declared at 180×180, so your site looks right when added to an iPhone or iPad home screen.",
+          },
+          {
+            title: "Android and web app manifest",
+            description: "Whether your manifest is valid and declares 192×192, 512×512, and maskable icons so installed shortcuts render correctly.",
+          },
+        ],
+      },
+      pendingAnnouncement: "Checking the site's favicon setup…",
+      errors: {
+        INVALID_URL: "Enter a valid website address starting with https:// or http://.",
+        BLOCKED_DESTINATION: "That address can't be checked. Enter a public website URL.",
+        UNREACHABLE_TARGET: "The website couldn't be reached. Check the address and try again.",
+        FETCH_TIMEOUT: "The check took too long and timed out. Try again in a moment.",
+        RESPONSE_TOO_LARGE: "One of the site's responses was too large to check.",
+        INTERNAL_ERROR: "The check failed on our end. Please retry.",
+        network: "Couldn't reach FavForge. Check your connection and try again.",
+        invalidResponse: "Received an unexpected response. Please retry.",
+      },
+      result: {
+        summaryHeading: {
+          perfect: "Your favicon is perfect!",
+          "needs-attention": "Your favicon needs attention",
+          incomplete: "Your favicon setup is incomplete",
+        },
+        summaryDescription: {
+          perfect: "Every required check passed with no warnings. Remember: browser, search, and OS behavior can still vary.",
+          "needs-attention": "The required checks passed, but some recommended icons are missing or need fixing.",
+          incomplete: "One or more required favicon files are missing or unreachable.",
+        },
+        checkAnother: "Check another site",
+        showDetails: "Show details",
+        showLess: "Show less",
+        categories: {
+          classic: "Classic and SVG favicon",
+          search: "Search readiness",
+          apple: "Apple Touch icon",
+          manifest: "Web app manifest",
+        },
+        severity: { pass: "Pass", warning: "Warning", fail: "Fail", info: "Info" },
+        findings: {
+          svgNotDeclared: "No SVG favicon is declared.",
+          svgUnreachable: "The declared SVG favicon could not be reached.",
+          svgMalformed: "The declared SVG favicon could not be read safely.",
+          svgNotSquare: "The SVG favicon isn't square.",
+          svgOk: "The SVG favicon is declared and square.",
+          png96Unreachable: "The declared 96×96 PNG favicon could not be reached.",
+          png96Malformed: "The declared 96×96 PNG favicon could not be decoded.",
+          png96WrongSize: "The 96×96 PNG favicon isn't exactly 96×96.",
+          png96Ok: "The 96×96 PNG favicon is reachable and correctly sized.",
+          icoMissing: "No favicon.ico was found at the site root.",
+          icoUnreachable: "The favicon.ico file could not be reached.",
+          icoMalformed: "The favicon.ico file could not be parsed.",
+          icoMissingFrames: "The favicon.ico is missing frames at size(s): {sizes}.",
+          icoOk: "favicon.ico includes 16×16, 32×32, and 48×48 frames.",
+          searchReady: "A usable square icon is available for search results.",
+          searchNotReady: "No likely search-result favicon candidate was found.",
+          appleMissing: "No apple-touch-icon is declared.",
+          appleUnreachable: "The declared apple-touch-icon could not be reached.",
+          appleMalformed: "The declared apple-touch-icon could not be decoded.",
+          appleNotSquare: "The apple-touch-icon isn't square.",
+          appleWrongSize: "The apple-touch-icon isn't exactly 180×180.",
+          appleOk: "The apple-touch-icon is declared, square, and 180×180.",
+          appleTitle: "The page title \"{title}\" would likely be used as the iOS home-screen label.",
+          manifestMissing: "No web app manifest is declared.",
+          manifestUnreachable: "The declared manifest could not be reached.",
+          manifestInvalid: "The manifest could not be parsed as valid JSON.",
+          manifestOk: "The web app manifest is reachable and valid.",
+          manifestFieldsMissing: "The manifest is missing: {fields}.",
+          manifestFieldsOk: "The manifest has a name, short name, background color, and theme color.",
+          manifest192Missing: "The manifest has no 192×192 icon.",
+          manifest192Unreachable: "The manifest's 192×192 icon could not be reached.",
+          manifest192WrongSize: "The manifest's 192×192 icon isn't correctly sized.",
+          manifest192Ok: "The manifest has a working 192×192 icon.",
+          manifest512Missing: "The manifest has no 512×512 icon.",
+          manifest512Unreachable: "The manifest's 512×512 icon could not be reached.",
+          manifest512WrongSize: "The manifest's 512×512 icon isn't correctly sized.",
+          manifest512Ok: "The manifest has a working 512×512 icon.",
+          manifestMaskableMissing: "No maskable icon was found — optional, but recommended for Android.",
+          manifestMaskableInvalid: "The maskable icon couldn't be reached or isn't square.",
+          manifestMaskableOk: "The manifest has a working maskable icon.",
+        },
+        previews: {
+          heading: "Previews",
+          browser: "Browser tab",
+          search: "Search result",
+          ios: "iOS home screen",
+          android: "Android home screen",
+          noPreview: "No preview available",
+          disclaimer: "These are approximate previews, not pixel-perfect browser, search, or OS replicas.",
+        },
+      },
+    },
   },
   es: {
     navigation: {
@@ -383,6 +547,7 @@ const dictionaries: Record<Locale, Dictionary> = {
       features: "Funciones",
       package: "Paquete",
       openGenerator: "Abrir el generador",
+      checkFavicon: "Revisar un sitio",
       language: "Idioma",
       english: "Inglés",
       spanish: "Español",
@@ -586,6 +751,128 @@ const dictionaries: Record<Locale, Dictionary> = {
         maskableLabel: "Área segura maskable",
         safeArea: "Algunos lanzadores pueden recortar el contenido fuera del círculo.",
         artworkAlt: "Vista previa del ícono del web app manifest",
+      },
+    },
+    checker: {
+      metadata: {
+        title: "FavForge — Verificador de favicon",
+        description: "Ingresa la URL de tu sitio web y recibe un informe basado en evidencia sobre tus archivos de favicon, la preparación para búsquedas, el ícono de Apple Touch y el web app manifest.",
+      },
+      eyebrow: "Verificador de favicon",
+      title: "¿Tu favicon realmente funciona?",
+      description: "Ingresa la URL pública de un sitio web y FavForge revisará su página, sus archivos de favicon y su manifest para informarte exactamente qué está declarado, es alcanzable y tiene el tamaño correcto.",
+      form: {
+        urlLabel: "URL del sitio web",
+        urlPlaceholder: "https://ejemplo.com",
+        urlHelp: "Ingresa una dirección de sitio web pública. Solo revisamos lo que tu página y tu manifest ya declaran.",
+        urlInvalid: "Ingresa una dirección de sitio web que comience con https:// o http://.",
+        submit: "Revisar favicon",
+        submitting: "Revisando…",
+      },
+      whatWeCheck: {
+        heading: "Qué revisamos",
+        items: [
+          {
+            title: "Archivos y formatos de favicon",
+            description: "Si hay un favicon SVG, un PNG de 96×96 y un .ico clásico con fotogramas de 16, 32 y 48 píxeles declarados, alcanzables y con el tamaño correcto.",
+          },
+          {
+            title: "Preparación para resultados de búsqueda",
+            description: "Si tu página enlaza un ícono cuadrado que los motores de búsqueda podrían usar; esto no garantiza que Google lo muestre.",
+          },
+          {
+            title: "Ícono para la pantalla de inicio de iOS",
+            description: "Si hay un apple-touch-icon declarado de 180×180, para que tu sitio se vea bien al agregarlo a la pantalla de inicio de un iPhone o iPad.",
+          },
+          {
+            title: "Android y web app manifest",
+            description: "Si tu manifest es válido y declara íconos de 192×192, 512×512 y maskable, para que los accesos directos instalados se vean correctamente.",
+          },
+        ],
+      },
+      pendingAnnouncement: "Revisando la configuración del favicon del sitio…",
+      errors: {
+        INVALID_URL: "Ingresa una dirección de sitio web válida que comience con https:// o http://.",
+        BLOCKED_DESTINATION: "Esa dirección no se puede revisar. Ingresa la URL de un sitio web público.",
+        UNREACHABLE_TARGET: "No se pudo acceder al sitio web. Verifica la dirección e inténtalo de nuevo.",
+        FETCH_TIMEOUT: "La revisión tardó demasiado y se agotó el tiempo. Inténtalo de nuevo en un momento.",
+        RESPONSE_TOO_LARGE: "Una de las respuestas del sitio era demasiado grande para revisarla.",
+        INTERNAL_ERROR: "La revisión falló de nuestro lado. Vuelve a intentarlo.",
+        network: "No se pudo contactar a FavForge. Revisa tu conexión e inténtalo de nuevo.",
+        invalidResponse: "Se recibió una respuesta inesperada. Vuelve a intentarlo.",
+      },
+      result: {
+        summaryHeading: {
+          perfect: "¡Tu favicon es perfecto!",
+          "needs-attention": "Tu favicon necesita atención",
+          incomplete: "Tu configuración de favicon está incompleta",
+        },
+        summaryDescription: {
+          perfect: "Todas las revisiones obligatorias pasaron sin advertencias. Recuerda: el comportamiento del navegador, la búsqueda y el sistema operativo puede variar igualmente.",
+          "needs-attention": "Las revisiones obligatorias pasaron, pero faltan o deben corregirse algunos íconos recomendados.",
+          incomplete: "Falta o no se puede acceder a uno o más archivos de favicon obligatorios.",
+        },
+        checkAnother: "Revisar otro sitio",
+        showDetails: "Mostrar detalles",
+        showLess: "Mostrar menos",
+        categories: {
+          classic: "Favicon clásico y SVG",
+          search: "Preparación para búsquedas",
+          apple: "Ícono de Apple Touch",
+          manifest: "Web app manifest",
+        },
+        severity: { pass: "Correcto", warning: "Advertencia", fail: "Error", info: "Info" },
+        findings: {
+          svgNotDeclared: "No se declaró ningún favicon SVG.",
+          svgUnreachable: "No se pudo acceder al favicon SVG declarado.",
+          svgMalformed: "El favicon SVG declarado no se pudo leer de forma segura.",
+          svgNotSquare: "El favicon SVG no es cuadrado.",
+          svgOk: "El favicon SVG está declarado y es cuadrado.",
+          png96Unreachable: "No se pudo acceder al favicon PNG de 96×96 declarado.",
+          png96Malformed: "El favicon PNG de 96×96 declarado no se pudo decodificar.",
+          png96WrongSize: "El favicon PNG de 96×96 no mide exactamente 96×96.",
+          png96Ok: "El favicon PNG de 96×96 es alcanzable y tiene el tamaño correcto.",
+          icoMissing: "No se encontró favicon.ico en la raíz del sitio.",
+          icoUnreachable: "No se pudo acceder al archivo favicon.ico.",
+          icoMalformed: "El archivo favicon.ico no se pudo analizar.",
+          icoMissingFrames: "Al favicon.ico le faltan fotogramas de tamaño: {sizes}.",
+          icoOk: "favicon.ico incluye fotogramas de 16×16, 32×32 y 48×48.",
+          searchReady: "Hay un ícono cuadrado utilizable para resultados de búsqueda.",
+          searchNotReady: "No se encontró un candidato probable de favicon para búsquedas.",
+          appleMissing: "No se declaró ningún apple-touch-icon.",
+          appleUnreachable: "No se pudo acceder al apple-touch-icon declarado.",
+          appleMalformed: "El apple-touch-icon declarado no se pudo decodificar.",
+          appleNotSquare: "El apple-touch-icon no es cuadrado.",
+          appleWrongSize: "El apple-touch-icon no mide exactamente 180×180.",
+          appleOk: "El apple-touch-icon está declarado, es cuadrado y mide 180×180.",
+          appleTitle: "El título de la página \"{title}\" probablemente se use como etiqueta en la pantalla de inicio de iOS.",
+          manifestMissing: "No se declaró ningún web app manifest.",
+          manifestUnreachable: "No se pudo acceder al manifest declarado.",
+          manifestInvalid: "El manifest no se pudo analizar como JSON válido.",
+          manifestOk: "El web app manifest es alcanzable y válido.",
+          manifestFieldsMissing: "Al manifest le falta: {fields}.",
+          manifestFieldsOk: "El manifest tiene nombre, nombre corto, color de fondo y color de tema.",
+          manifest192Missing: "El manifest no tiene un ícono de 192×192.",
+          manifest192Unreachable: "No se pudo acceder al ícono de 192×192 del manifest.",
+          manifest192WrongSize: "El ícono de 192×192 del manifest no tiene el tamaño correcto.",
+          manifest192Ok: "El manifest tiene un ícono de 192×192 funcional.",
+          manifest512Missing: "El manifest no tiene un ícono de 512×512.",
+          manifest512Unreachable: "No se pudo acceder al ícono de 512×512 del manifest.",
+          manifest512WrongSize: "El ícono de 512×512 del manifest no tiene el tamaño correcto.",
+          manifest512Ok: "El manifest tiene un ícono de 512×512 funcional.",
+          manifestMaskableMissing: "No se encontró ningún ícono maskable — opcional, pero recomendado para Android.",
+          manifestMaskableInvalid: "No se pudo acceder al ícono maskable o no es cuadrado.",
+          manifestMaskableOk: "El manifest tiene un ícono maskable funcional.",
+        },
+        previews: {
+          heading: "Vistas previas",
+          browser: "Pestaña del navegador",
+          search: "Resultado de búsqueda",
+          ios: "Pantalla de inicio de iOS",
+          android: "Pantalla de inicio de Android",
+          noPreview: "Vista previa no disponible",
+          disclaimer: "Estas son vistas previas aproximadas, no réplicas exactas del navegador, la búsqueda o el sistema operativo.",
+        },
       },
     },
   },

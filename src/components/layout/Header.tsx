@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Container } from "@/components/layout/Container";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
-import { generatorPath, landingPath, surfacePath, type Surface } from "@/lib/i18n/routes";
+import { checkerPath, generatorPath, landingPath, surfacePath, type Surface } from "@/lib/i18n/routes";
 
 type HeaderProps = {
   locale: Locale;
@@ -52,6 +52,14 @@ export function Header({ locale, surface, dictionary, query }: HeaderProps) {
                   {dictionary.openGenerator}
                 </Link>
               </>
+            )}
+            {surface !== "checker" && (
+              <Link
+                href={checkerPath(locale)}
+                className="hidden rounded-md px-3 py-2 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 sm:inline-block"
+              >
+                {dictionary.checkFavicon}
+              </Link>
             )}
             <div className="flex rounded-lg bg-zinc-100 p-1" aria-label={dictionary.language}>
               <Link
