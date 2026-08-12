@@ -7,13 +7,14 @@ import { inspectSourceImage, type SourceFormat } from "@/lib/image/inspect";
 import { generateUniversalPackage } from "@/lib/export-profiles/static-web";
 import type { RoleSource } from "@/lib/export-profiles/types";
 import { buildZip } from "@/lib/archive/zip";
-import { storeGeneratedResult, StorageConfigError, StorageUploadError } from "@/lib/storage/results-storage";
+import { cleanupExpiredResults, storeGeneratedResult, StorageConfigError, StorageUploadError } from "@/lib/storage/results-storage";
 import type { VariantSelection } from "@/types/favicon";
 import { emitMetric } from "@/lib/observability/metrics";
 
 export const runtime = "nodejs";
 
 const IMAGE_FIELD_NAMES = ["image", "darkImage", "appleImage", "manifestImage"] as const;
+const OPPORTUNISTIC_CLEANUP_MAX_OBJECTS = 25;
 
 function getSingleField(formData: FormData, name: string): FormDataEntryValue {
   const values = formData.getAll(name);
@@ -183,6 +184,7 @@ export async function POST(request: NextRequest) {
       zipBytes: zipBuffer.length,
       hasDark: dark !== undefined,
     });
+    await cleanupExpiredResultsAfterGeneration();
     return NextResponse.json({ result }, { status: 200 });
   } catch (error) {
     if (error instanceof ApiError) {
@@ -191,6 +193,20 @@ export async function POST(request: NextRequest) {
     }
     emitMetric("generation.failed", { durationMs: Date.now() - startedAt, sourceCount, sourceBytes, code: "INTERNAL_ERROR", httpStatus: 500 });
     return apiErrorResponse(new ApiError(500, "INTERNAL_ERROR", "Unexpected error while generating the favicon package."));
+  }
+}
+
+/**
+ * Hobby deployments cannot schedule the former hourly cleanup cron. Keep reclamation bounded
+ * and non-fatal on successful generations instead; signed GET URLs remain the access-expiry
+ * boundary even when Blob cleanup is delayed or unavailable.
+ */
+async function cleanupExpiredResultsAfterGeneration(): Promise<void> {
+  try {
+    const outcome = await cleanupExpiredResults({ maxObjectsPerRun: OPPORTUNISTIC_CLEANUP_MAX_OBJECTS });
+    emitMetric("generation.cleanup_completed", outcome);
+  } catch {
+    emitMetric("generation.cleanup_failed", { maxObjectsPerRun: OPPORTUNISTIC_CLEANUP_MAX_OBJECTS });
   }
 }
 

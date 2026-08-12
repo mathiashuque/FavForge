@@ -49,16 +49,15 @@ The ready workspace's **Copy AI installation prompt** button builds a localized 
 
 ### Object storage cleanup
 
-Stored job objects are deleted independently of signed-URL expiry (which is what actually stops a URL from resolving) by an authenticated cron route, `GET /api/v1/cron/cleanup`, requiring `Authorization: Bearer $CRON_SECRET`. `vercel.json` schedules it hourly. It paginates safely, deletes only expired job objects under the `results/` prefix, and treats a missing or already-deleted object as success (idempotent) — see `src/lib/storage/results-storage.ts`.
+Signed URLs expire after one hour, which is what stops access to a result. To remain compatible with Vercel Hobby, each successful generation then performs a best-effort cleanup of at most 25 expired objects under the `results/` prefix. The cleanup is idempotent and never fails a generation; if there is no generation traffic, expired objects remain until the next successful one — see `src/lib/storage/results-storage.ts`.
 
 ### Required Vercel configuration
 
 Before deploying, create and connect a **private** Vercel Blob store and set:
 
 - `BLOB_READ_WRITE_TOKEN` — the store's read-write token, for preview and production environments.
-- `CRON_SECRET` — a strong random secret; Vercel Cron sends it automatically as `Authorization: Bearer $CRON_SECRET` for scheduled invocations.
 
-Both are server-only environment variables; they must never reach the client bundle.
+This is a server-only environment variable; it must never reach the client bundle.
 
 Also set `SITE_URL` (see "SEO and site metadata" below) on the production environment before launch — without it, canonical/hreflang links stay relative and the sitemap and social-preview images cannot resolve to your real domain.
 

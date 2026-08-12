@@ -18,10 +18,12 @@ vi.mock("@/lib/storage/results-storage", async () => {
       hasDark: meta.hasDark,
       output: meta.output,
     })),
+    cleanupExpiredResults: vi.fn(async () => ({ scanned: 0, deleted: 0, hasMore: false })),
   };
 });
 
 const { POST } = await import("./route");
+const { cleanupExpiredResults } = await import("@/lib/storage/results-storage");
 
 const regularSettings = { scale: 100, padding: 10, background: "#ffffff", transparent: false };
 
@@ -69,6 +71,15 @@ describe("POST /api/v1/generate", () => {
     expect(body.result.zipUrl.startsWith("https://")).toBe(true);
     expect(typeof body.result.expiresAt).toBe("number");
     expect(body.result.hasDark).toBe(false);
+    expect(cleanupExpiredResults).toHaveBeenCalledWith({ maxObjectsPerRun: 25 });
+  });
+
+  it("returns the generated result when opportunistic cleanup fails", async () => {
+    vi.mocked(cleanupExpiredResults).mockRejectedValueOnce(new Error("Blob listing unavailable"));
+    const response = await POST(buildRequest(await validForm()));
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).result.zipUrl).toContain("favforge-favicon-package.zip");
   });
 
   it("accepts a safe SVG source", async () => {

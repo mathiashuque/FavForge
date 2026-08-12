@@ -80,7 +80,7 @@ async function bestEffortRollback(pathnames: string[]): Promise<void> {
   try {
     await deleteObjects(pathnames);
   } catch {
-    // Best effort: the object still expires via its signed-URL TTL, and cron cleanup will retry.
+    // Best effort: the object still expires via its signed-URL TTL, and a later generation retries cleanup.
   }
 }
 
@@ -88,9 +88,9 @@ export type CleanupResult = { scanned: number; deleted: number; hasMore: boolean
 
 /**
  * Deletes stored job objects whose encoded creation time is past the shared TTL. Paginates in
- * bounded pages so a single cron invocation cannot run unbounded; a later invocation continues
- * where a prior one left off. Deletion is idempotent — an already-deleted or malformed-looking
- * object is skipped, never treated as an error.
+ * bounded pages so an opportunistic generation cleanup cannot run unbounded; a later successful
+ * generation continues where a prior one left off. Deletion is idempotent — an already-deleted
+ * or malformed-looking object is skipped, never treated as an error.
  */
 export async function cleanupExpiredResults(options: { now?: number; maxObjectsPerRun?: number } = {}): Promise<CleanupResult> {
   const now = options.now ?? Date.now();

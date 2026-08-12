@@ -138,7 +138,7 @@ describe("cleanupExpiredResults", () => {
     expect(deleteObjects).toHaveBeenCalledWith([`results/${oldJobId}/favicon.ico`]);
   });
 
-  it("paginates safely across multiple pages and bounds work per invocation", async () => {
+  it("paginates safely across multiple pages and bounds work per generation", async () => {
     listObjects
       .mockResolvedValueOnce({ objects: [], nextCursor: "cursor-1" })
       .mockResolvedValueOnce({ objects: [], nextCursor: undefined });

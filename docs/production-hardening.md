@@ -34,7 +34,7 @@ Staging verification:
 - `generation.failed`: duration, aggregate sizes, stable error code and HTTP status.
 - `checker.completed`: duration, summary status and finding counts.
 - `checker.failed`: duration, stable error code and HTTP status.
-- cleanup logs: scanned/deleted/has-more counts.
+- opportunistic cleanup logs: scanned/deleted/has-more counts.
 - edge rate-limit rejection counts for each route.
 
 Start with these alerts and tune them from measured traffic:
@@ -43,15 +43,15 @@ Start with these alerts and tune them from measured traffic:
 - either route p95 duration above 10 seconds or p99 above 18 seconds;
 - any checker execution above its 20-second application budget plus platform shutdown tolerance;
 - generation p99 ZIP size above 3.5 MB;
-- cleanup reports `hasMore=true` for three consecutive hourly runs;
+- cleanup reports `hasMore=true` for three consecutive successful generations;
 - unusual 429 growth compared with the prior seven-day baseline.
 
 No metric dimension may contain a website URL, filename, signed URL, storage pathname, uploaded bytes, raw request body, or raw client IP.
 
 ## Deployment checklist
 
-- Configure `BLOB_READ_WRITE_TOKEN`, `CRON_SECRET`, and `SITE_URL` from `.env.example`.
+- Configure `BLOB_READ_WRITE_TOKEN` and `SITE_URL` from `.env.example`.
 - Enable both rate-limit policies and verify them in staging.
 - Connect the structured log metrics and alerts above.
 - Run `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, and `npm run test:e2e` from a clean checkout.
-- Verify the security response headers and the hourly cleanup cron in the deployed environment.
+- Verify the security response headers and the bounded opportunistic cleanup in the deployed environment.
