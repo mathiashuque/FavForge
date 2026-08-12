@@ -1,88 +1,221 @@
 import { ApiError } from "@/lib/api/response";
-import { parseCheckerTargetUrl } from "./url-safety";
 import { fetchPublicResource, type FetchedResource } from "./fetcher";
-import { discoverFromHtml, resolveAssetUrl, type DiscoveredLink } from "./html";
-import { parseManifest, parseSizes } from "./manifest";
+import { discoverFromHtml, resolveAssetUrl, resolveDocumentBaseUrl, type DiscoveredLink } from "./html";
 import { parseIcoDirectory, type IcoFrame } from "./ico";
-import { inspectRemoteImage, type InspectedRemoteImage } from "./image";
+import { createSafePreviewDataUrl, inspectRemoteImage, type InspectedRemoteImage } from "./image";
+import { ASSET_FETCH_CONCURRENCY, MAX_ASSET_FETCHES, TOTAL_CHECK_BUDGET_MS } from "./limits";
+import { hasSizeToken, parseManifest, type ManifestIcon } from "./manifest";
 import { buildReport, type AssetEvidence, type CheckEvidence, type CheckReport, type ManifestEvidence, type PreviewAsset } from "./report";
-import { MAX_ASSET_FETCHES, TOTAL_CHECK_BUDGET_MS } from "./limits";
+import { parseCheckerTargetUrl } from "./url-safety";
 
 type FetchOutcome = { ok: true; resource: FetchedResource } | { ok: false };
-type Budget = { count: number };
+type Budget = { count: number; active: number; waiters: Array<() => void> };
+type EvaluatedImage = AssetEvidence & { correctSize?: boolean; preview: PreviewAsset };
+type IcoAssetEvidence = AssetEvidence & { frames?: IcoFrame[] };
+
+async function acquireFetchSlot(budget: Budget): Promise<void> {
+  if (budget.active >= ASSET_FETCH_CONCURRENCY) {
+    await new Promise<void>((resolve) => budget.waiters.push(resolve));
+  }
+  budget.active += 1;
+}
+
+function releaseFetchSlot(budget: Budget): void {
+  budget.active -= 1;
+  budget.waiters.shift()?.();
+}
 
 async function safeFetch(url: URL, deadlineAt: number, budget: Budget): Promise<FetchOutcome> {
   if (budget.count >= MAX_ASSET_FETCHES || Date.now() >= deadlineAt) return { ok: false };
-  budget.count += 1;
-  try {
-    const resource = await fetchPublicResource(url, deadlineAt);
-    return { ok: true, resource };
-  } catch {
+  await acquireFetchSlot(budget);
+  if (budget.count >= MAX_ASSET_FETCHES || Date.now() >= deadlineAt) {
+    releaseFetchSlot(budget);
     return { ok: false };
   }
-}
-
-function findLink(links: DiscoveredLink[], predicate: (link: DiscoveredLink) => boolean): DiscoveredLink | undefined {
-  return links.find(predicate);
+  budget.count += 1;
+  try {
+    return { ok: true, resource: await fetchPublicResource(url, deadlineAt) };
+  } catch {
+    return { ok: false };
+  } finally {
+    releaseFetchSlot(budget);
+  }
 }
 
 function normalizedPath(url: URL): string {
   return `${url.pathname}${url.search}`.slice(0, 300);
 }
 
-function toPreviewAsset(image: InspectedRemoteImage | undefined, url: URL | undefined): PreviewAsset {
-  if (!image || !url || image.format === "unknown") return null;
-  return { url: url.toString(), kind: image.format === "svg" ? "svg" : "raster" };
+function isExpectedSize(image: InspectedRemoteImage, expectedSize: number | undefined): boolean | undefined {
+  if (!expectedSize || image.format === "unknown") return undefined;
+  if (image.format === "svg") return image.square;
+  return image.width === expectedSize && image.height === expectedSize;
 }
 
-type IcoAssetEvidence = AssetEvidence & { frames?: IcoFrame[] };
+async function evaluateImageCandidates(
+  links: DiscoveredLink[],
+  baseUrl: URL,
+  deadlineAt: number,
+  budget: Budget,
+  expectedSize?: number,
+  accepts: (image: InspectedRemoteImage, correctSize: boolean | undefined) => boolean = (image) => image.format !== "unknown",
+): Promise<EvaluatedImage> {
+  if (links.length === 0) return { declared: false, preview: null };
+  let firstFailure: EvaluatedImage | undefined;
+  for (const link of links) {
+    const url = resolveAssetUrl(link.href, baseUrl);
+    if (!url) {
+      firstFailure ??= { declared: true, fetchFailed: true, preview: null };
+      continue;
+    }
+    const outcome = await safeFetch(url, deadlineAt, budget);
+    if (!outcome.ok || outcome.resource.status < 200 || outcome.resource.status >= 300) {
+      firstFailure ??= { declared: true, path: normalizedPath(url), fetchFailed: true, preview: null };
+      continue;
+    }
+    const image = await inspectRemoteImage(outcome.resource.body);
+    const correctSize = isExpectedSize(image, expectedSize);
+    const previewDataUrl = await createSafePreviewDataUrl(outcome.resource.body, image);
+    const evidence: EvaluatedImage = {
+      declared: true,
+      path: normalizedPath(url),
+      image,
+      correctSize,
+      preview: previewDataUrl ? { dataUrl: previewDataUrl } : null,
+    };
+    if (accepts(image, correctSize)) return evidence;
+    firstFailure ??= evidence;
+  }
+  return firstFailure ?? { declared: true, fetchFailed: true, preview: null };
+}
 
-/**
- * Orchestrates a full favicon check: fetches the document, discovers icon/manifest
- * declarations, fetches a bounded set of candidate assets, inspects them, and builds the
- * typed report. Respects a shared wall-clock budget across every request it issues.
- */
+async function evaluateIcoCandidates(urls: URL[], deadlineAt: number, budget: Budget, wasDeclared: boolean): Promise<IcoAssetEvidence> {
+  let firstFailure: IcoAssetEvidence | undefined;
+  for (const url of urls) {
+    const outcome = await safeFetch(url, deadlineAt, budget);
+    if (!outcome.ok || outcome.resource.status < 200 || outcome.resource.status >= 300) {
+      firstFailure ??= { declared: wasDeclared, path: normalizedPath(url), fetchFailed: wasDeclared };
+      continue;
+    }
+    const parsed = parseIcoDirectory(outcome.resource.body);
+    if (parsed.ok) return { declared: true, path: normalizedPath(url), frames: parsed.frames };
+    firstFailure ??= { declared: true, path: normalizedPath(url), frames: [] };
+  }
+  return firstFailure ?? { declared: wasDeclared, fetchFailed: wasDeclared };
+}
+
+function manifestCandidates(icons: ManifestIcon[], size: number | undefined, maskable: boolean): ManifestIcon[] {
+  return icons.filter((icon) => {
+    const purposes = (icon.purpose ?? "any").toLowerCase().split(/\s+/);
+    if (maskable) return purposes.includes("maskable");
+    if (purposes.includes("maskable") && !purposes.includes("any")) return false;
+    if (size === undefined) return false;
+    return hasSizeToken(icon.sizes, size);
+  });
+}
+
+async function evaluateManifestIcons(
+  icons: ManifestIcon[],
+  manifestUrl: URL,
+  deadlineAt: number,
+  budget: Budget,
+  expectedSize?: number,
+): Promise<{ found: boolean; reachable: boolean; correctSize: boolean; preview: PreviewAsset }> {
+  if (icons.length === 0) return { found: false, reachable: false, correctSize: false, preview: null };
+  let reached = false;
+  let preview: PreviewAsset = null;
+  for (const icon of icons) {
+    const url = resolveAssetUrl(icon.src, manifestUrl);
+    if (!url) continue;
+    const outcome = await safeFetch(url, deadlineAt, budget);
+    if (!outcome.ok || outcome.resource.status < 200 || outcome.resource.status >= 300) continue;
+    reached = true;
+    const image = await inspectRemoteImage(outcome.resource.body);
+    const correctSize = image.format !== "unknown" && (image.format === "svg"
+      ? image.square
+      : expectedSize === undefined ? image.square : image.width === expectedSize && image.height === expectedSize);
+    const dataUrl = await createSafePreviewDataUrl(outcome.resource.body, image);
+    preview ??= dataUrl ? { dataUrl } : null;
+    if (correctSize) return { found: true, reachable: true, correctSize: true, preview };
+  }
+  return { found: true, reachable: reached, correctSize: false, preview };
+}
+
+async function evaluateManifest(
+  links: DiscoveredLink[],
+  baseUrl: URL,
+  deadlineAt: number,
+  budget: Budget,
+): Promise<{ evidence: ManifestEvidence; preview: PreviewAsset }> {
+  if (links.length === 0) return { evidence: { declared: false }, preview: null };
+  for (const link of links) {
+    const manifestUrl = resolveAssetUrl(link.href, baseUrl);
+    if (!manifestUrl) continue;
+    const outcome = await safeFetch(manifestUrl, deadlineAt, budget);
+    if (!outcome.ok || outcome.resource.status < 200 || outcome.resource.status >= 300) continue;
+    const parsed = parseManifest(outcome.resource.body);
+    if (!parsed.ok) return { evidence: { declared: true, path: normalizedPath(manifestUrl), validJson: false }, preview: null };
+
+    const [icon192, icon512, maskable] = await Promise.all([
+      evaluateManifestIcons(manifestCandidates(parsed.manifest.icons, 192, false), manifestUrl, deadlineAt, budget, 192),
+      evaluateManifestIcons(manifestCandidates(parsed.manifest.icons, 512, false), manifestUrl, deadlineAt, budget, 512),
+      evaluateManifestIcons(manifestCandidates(parsed.manifest.icons, undefined, true), manifestUrl, deadlineAt, budget),
+    ]);
+    return {
+      evidence: {
+        declared: true,
+        path: normalizedPath(manifestUrl),
+        validJson: true,
+        name: parsed.manifest.name,
+        shortName: parsed.manifest.shortName,
+        backgroundColor: parsed.manifest.backgroundColor,
+        themeColor: parsed.manifest.themeColor,
+        icon192: { found: icon192.found, reachable: icon192.reachable, correctSize: icon192.correctSize },
+        icon512: { found: icon512.found, reachable: icon512.reachable, correctSize: icon512.correctSize },
+        maskableIcon: { found: maskable.found, reachable: maskable.reachable, square: maskable.correctSize },
+      },
+      preview: icon192.preview,
+    };
+  }
+  return { evidence: { declared: true, fetchFailed: true }, preview: null };
+}
+
+/** Runs one bounded, SSRF-safe and evidence-based favicon audit. */
 export async function runFaviconCheck(rawInput: string): Promise<CheckReport> {
   const parsed = parseCheckerTargetUrl(rawInput);
-  if (!parsed.ok) {
-    throw new ApiError(400, "INVALID_URL", "Enter a valid http:// or https:// website URL.");
-  }
+  if (!parsed.ok) throw new ApiError(400, "INVALID_URL", "Enter a valid public http:// or https:// website URL on port 80 or 443.");
 
   const deadlineAt = Date.now() + TOTAL_CHECK_BUDGET_MS;
-  const budget: Budget = { count: 0 };
-
+  const budget: Budget = { count: 0, active: 0, waiters: [] };
   const documentFetch = await safeFetch(parsed.url, deadlineAt, budget);
-  if (!documentFetch.ok) {
-    throw new ApiError(502, "UNREACHABLE_TARGET", "The website could not be reached.");
-  }
+  if (!documentFetch.ok) throw new ApiError(502, "UNREACHABLE_TARGET", "The website could not be reached.");
   const doc = documentFetch.resource;
-  if (doc.status < 200 || doc.status >= 400) {
-    throw new ApiError(502, "UNREACHABLE_TARGET", "The website did not return a usable page.");
-  }
+  if (doc.status < 200 || doc.status >= 400) throw new ApiError(502, "UNREACHABLE_TARGET", "The website did not return a usable page.");
 
   const discovery = discoverFromHtml(doc.body);
   const finalUrl = doc.finalUrl;
+  const assetBaseUrl = resolveDocumentBaseUrl(discovery.baseHref, finalUrl);
+  const iconLinks = discovery.links.filter((link) => link.rel === "icon");
+  const svgLinks = iconLinks.filter((link) => (link.type ?? "").toLowerCase().includes("svg") || link.href.toLowerCase().split(/[?#]/)[0].endsWith(".svg"));
+  const png96Links = iconLinks.filter((link) => hasSizeToken(link.sizes, 96));
+  const icoLinks = iconLinks.filter((link) => (link.type ?? "").toLowerCase().includes("icon") || link.href.toLowerCase().split(/[?#]/)[0].endsWith(".ico"));
+  const appleLinks = discovery.links.filter((link) => link.rel === "apple-touch-icon" || link.rel === "apple-touch-icon-precomposed");
+  const manifestLinks = discovery.links.filter((link) => link.rel === "manifest");
 
-  // --- Classic/SVG favicon candidates -------------------------------------------------------
-  const iconLinks = discovery.links.filter((l) => l.rel === "icon" || l.rel === "shortcut icon");
-  const svgLink = findLink(iconLinks, (l) => (l.type ?? "").includes("svg") || l.href.toLowerCase().endsWith(".svg"));
-  const png96Link = findLink(iconLinks, (l) => (l.sizes ?? "").toLowerCase() === "96x96");
-  const icoLink = findLink(iconLinks, (l) => (l.type ?? "").includes("icon") || l.href.toLowerCase().endsWith(".ico"));
-
-  const svgFavicon = await evaluateImageAsset(svgLink, finalUrl, deadlineAt, budget);
-  const png96Favicon = await evaluateImageAsset(png96Link, finalUrl, deadlineAt, budget, 96);
-
-  const icoFavicon: IcoAssetEvidence = icoLink
-    ? await evaluateIcoAsset(resolveAssetUrl(icoLink.href, finalUrl), deadlineAt, budget, true)
-    : await evaluateIcoAsset(new URL("/favicon.ico", finalUrl), deadlineAt, budget, false);
-
-  // --- Apple touch icon ----------------------------------------------------------------------
-  const appleLink = findLink(discovery.links, (l) => l.rel === "apple-touch-icon" || l.rel === "apple-touch-icon-precomposed");
-  const appleTouchIcon = await evaluateImageAsset(appleLink, finalUrl, deadlineAt, budget, 180);
-
-  // --- Manifest ------------------------------------------------------------------------------
-  const manifestLink = findLink(discovery.links, (l) => l.rel === "manifest");
-  const manifestResult = await evaluateManifest(manifestLink, finalUrl, deadlineAt, budget);
+  const [svgFavicon, png96Favicon, icoFavicon, appleTouchIcon, manifestResult] = await Promise.all([
+    evaluateImageCandidates(svgLinks, assetBaseUrl, deadlineAt, budget, undefined, (image) => image.format === "svg" && image.square),
+    evaluateImageCandidates(png96Links, assetBaseUrl, deadlineAt, budget, 96, (_image, correct) => correct === true),
+    evaluateIcoCandidates(
+      icoLinks.length > 0
+        ? icoLinks.flatMap((link) => { const url = resolveAssetUrl(link.href, assetBaseUrl); return url ? [url] : []; })
+        : [new URL("/favicon.ico", finalUrl)],
+      deadlineAt,
+      budget,
+      icoLinks.length > 0,
+    ),
+    evaluateImageCandidates(appleLinks, assetBaseUrl, deadlineAt, budget, 180, (_image, correct) => correct === true),
+    evaluateManifest(manifestLinks, assetBaseUrl, deadlineAt, budget),
+  ]);
 
   const evidence: CheckEvidence = {
     requestedUrl: parsed.url.toString(),
@@ -95,136 +228,10 @@ export async function runFaviconCheck(rawInput: string): Promise<CheckReport> {
     appleTouchIcon,
     manifest: manifestResult.evidence,
   };
-
-  const browserSource = svgFavicon.image ? { image: svgFavicon.image, link: svgLink } : { image: png96Favicon.image, link: png96Link };
-  const searchSource = png96Favicon.image ? { image: png96Favicon.image, link: png96Link } : { image: svgFavicon.image, link: svgLink };
-
-  const previews: CheckReport["previews"] = {
-    browser: toPreviewAsset(browserSource.image, browserSource.link ? (resolveAssetUrl(browserSource.link.href, finalUrl) ?? undefined) : undefined),
-    search: toPreviewAsset(searchSource.image, searchSource.link ? (resolveAssetUrl(searchSource.link.href, finalUrl) ?? undefined) : undefined),
-    ios: toPreviewAsset(appleTouchIcon.image, appleLink ? (resolveAssetUrl(appleLink.href, finalUrl) ?? undefined) : undefined),
-    android: manifestResult.androidPreviewUrl ? { url: manifestResult.androidPreviewUrl, kind: "raster" } : null,
-  };
-
-  return buildReport(evidence, previews);
-}
-
-async function evaluateImageAsset(
-  link: DiscoveredLink | undefined,
-  documentUrl: URL,
-  deadlineAt: number,
-  budget: Budget,
-  expectedSize?: number,
-): Promise<AssetEvidence & { correctSize?: boolean }> {
-  if (!link) return { declared: false };
-  const url = resolveAssetUrl(link.href, documentUrl);
-  if (!url) return { declared: true, fetchFailed: true };
-
-  const outcome = await safeFetch(url, deadlineAt, budget);
-  if (!outcome.ok || outcome.resource.status < 200 || outcome.resource.status >= 300) {
-    return { declared: true, path: normalizedPath(url), fetchFailed: true };
-  }
-
-  const image = await inspectRemoteImage(outcome.resource.body);
-  let correctSize: boolean | undefined;
-  if (expectedSize && image.format !== "unknown") {
-    correctSize = image.format === "svg" ? image.square : image.width === expectedSize && image.height === expectedSize;
-  }
-  return { declared: true, path: normalizedPath(url), image, correctSize };
-}
-
-async function evaluateIcoAsset(url: URL | null, deadlineAt: number, budget: Budget, wasDeclared: boolean): Promise<IcoAssetEvidence> {
-  if (!url) return { declared: wasDeclared, fetchFailed: true };
-  const outcome = await safeFetch(url, deadlineAt, budget);
-  if (!outcome.ok || outcome.resource.status < 200 || outcome.resource.status >= 300) {
-    return { declared: wasDeclared, path: normalizedPath(url), fetchFailed: wasDeclared };
-  }
-  const parsed = parseIcoDirectory(outcome.resource.body);
-  if (!parsed.ok) {
-    return { declared: true, path: normalizedPath(url), frames: [] };
-  }
-  return { declared: true, path: normalizedPath(url), frames: parsed.frames };
-}
-
-async function evaluateManifest(
-  link: DiscoveredLink | undefined,
-  documentUrl: URL,
-  deadlineAt: number,
-  budget: Budget,
-): Promise<{ evidence: ManifestEvidence; androidPreviewUrl?: string }> {
-  if (!link) return { evidence: { declared: false } };
-  const manifestUrl = resolveAssetUrl(link.href, documentUrl);
-  if (!manifestUrl) return { evidence: { declared: true, fetchFailed: true } };
-
-  const outcome = await safeFetch(manifestUrl, deadlineAt, budget);
-  if (!outcome.ok || outcome.resource.status < 200 || outcome.resource.status >= 300) {
-    return { evidence: { declared: true, path: normalizedPath(manifestUrl), fetchFailed: true } };
-  }
-
-  const parsed = parseManifest(outcome.resource.body);
-  if (!parsed.ok) {
-    return { evidence: { declared: true, path: normalizedPath(manifestUrl), validJson: false } };
-  }
-
-  const icon192Link = findManifestIcon(parsed.manifest.icons, 192, false);
-  const icon512Link = findManifestIcon(parsed.manifest.icons, 512, false);
-  const maskableLink = findManifestIcon(parsed.manifest.icons, undefined, true);
-
-  const icon192 = await evaluateManifestIcon(icon192Link, manifestUrl, deadlineAt, budget, 192);
-  const icon512 = await evaluateManifestIcon(icon512Link, manifestUrl, deadlineAt, budget, 512);
-  const maskable = await evaluateManifestIcon(maskableLink, manifestUrl, deadlineAt, budget, undefined);
-
-  let androidPreviewUrl: string | undefined;
-  if (icon192Link && icon192.reachable) {
-    const url = resolveAssetUrl(icon192Link.src, manifestUrl);
-    if (url) androidPreviewUrl = url.toString();
-  }
-
-  return {
-    evidence: {
-      declared: true,
-      path: normalizedPath(manifestUrl),
-      validJson: true,
-      name: parsed.manifest.name,
-      shortName: parsed.manifest.shortName,
-      backgroundColor: parsed.manifest.backgroundColor,
-      themeColor: parsed.manifest.themeColor,
-      icon192: { found: !!icon192Link, reachable: icon192.reachable, correctSize: icon192.correctSize },
-      icon512: { found: !!icon512Link, reachable: icon512.reachable, correctSize: icon512.correctSize },
-      maskableIcon: { found: !!maskableLink, reachable: maskable.reachable, square: maskable.correctSize },
-    },
-    androidPreviewUrl,
-  };
-}
-
-function findManifestIcon(icons: { src: string; sizes?: string; purpose?: string }[], size: number | undefined, maskable: boolean) {
-  return icons.find((icon) => {
-    const purposes = (icon.purpose ?? "any").toLowerCase().split(/\s+/);
-    if (maskable) return purposes.includes("maskable");
-    if (purposes.includes("maskable") && !purposes.includes("any")) return false;
-    if (size === undefined) return false;
-    const dims = parseSizes(icon.sizes);
-    return dims?.width === size && dims.height === size;
+  return buildReport(evidence, {
+    browser: svgFavicon.preview ?? png96Favicon.preview,
+    search: png96Favicon.preview ?? svgFavicon.preview,
+    ios: appleTouchIcon.preview,
+    android: manifestResult.preview,
   });
-}
-
-async function evaluateManifestIcon(
-  icon: { src: string; sizes?: string } | undefined,
-  manifestUrl: URL,
-  deadlineAt: number,
-  budget: Budget,
-  expectedSize: number | undefined,
-): Promise<{ reachable: boolean; correctSize: boolean }> {
-  if (!icon) return { reachable: false, correctSize: false };
-  const url = resolveAssetUrl(icon.src, manifestUrl);
-  if (!url) return { reachable: false, correctSize: false };
-  const outcome = await safeFetch(url, deadlineAt, budget);
-  if (!outcome.ok || outcome.resource.status < 200 || outcome.resource.status >= 300) {
-    return { reachable: false, correctSize: false };
-  }
-  const image = await inspectRemoteImage(outcome.resource.body);
-  if (image.format === "unknown") return { reachable: true, correctSize: false };
-  if (image.format === "svg") return { reachable: true, correctSize: image.square };
-  if (expectedSize === undefined) return { reachable: true, correctSize: image.square };
-  return { reachable: true, correctSize: image.width === expectedSize && image.height === expectedSize };
 }

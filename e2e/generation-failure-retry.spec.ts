@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { localeCopy } from "./fixtures/copy";
 import { svgFile } from "./fixtures/files";
-import { GENERATE_ENDPOINT, uploadViaKeyboard } from "./fixtures/actions";
+import { GENERATE_ENDPOINT, generationResult, uploadViaKeyboard } from "./fixtures/actions";
 
 const copy = localeCopy.es;
 
@@ -35,11 +35,7 @@ test("a server error shows a localized alert, preserves editor state, and a retr
   await expect(page.getByText(copy.generation.readyHeading, { exact: true })).not.toBeVisible();
 
   await page.unroute(GENERATE_ENDPOINT);
-
-  const downloadPromise = page.waitForEvent("download");
+  await page.route(GENERATE_ENDPOINT, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ result: generationResult() }) }));
   await page.getByRole("button", { name: copy.editor.generate }).click();
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe("favforge-nextjs.zip");
-
-  await expect(page.getByText(copy.generation.readyHeading, { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: copy.ready.heading })).toBeVisible();
 });

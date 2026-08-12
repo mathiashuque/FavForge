@@ -19,7 +19,7 @@ const MIME_FORMAT: Record<string, SourceFormat> = {
   "image/svg+xml": "svg",
 };
 
-/** The largest raster target the nextjs export profile renders; sizes SVG density. */
+/** The largest raster target the universal package renders; sizes SVG density. */
 const LARGEST_EXPORT_TARGET_PX = 512;
 
 const SVG_START = /^\s*(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i;

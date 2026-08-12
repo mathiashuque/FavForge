@@ -19,7 +19,7 @@ English is unprefixed; Spanish is served under `/es`. Legacy `/en`-prefixed URLs
 
 - A bilingual landing page explaining previewing, customization, and the downloadable favicon package, with purposeful, reduced-motion-safe Motion entrance animations
 - A dedicated generator page with keyboard-accessible drag-and-drop upload for PNG, JPEG, and SVG files
-- Local-only image handling with client-side type and 4 MB size validation and safe object URL cleanup
+- Browser-local previews with client-side type validation, a 4 MB aggregate source-file budget, and safe object URL cleanup; generation repeats the checks server-side
 - A platform-aware editor with four progressively disclosed roles, each with its own scale/padding/background controls that default to inheriting the regular icon until a dedicated source is chosen:
   - **Regular browser icon** — the default artwork used almost everywhere.
   - **Dark-theme browser icon** (optional) — a separate icon for browsers and search engines that support a dark UI.
@@ -30,18 +30,18 @@ English is unprefixed; Spanish is served under `/es`. Legacy `/en`-prefixed URLs
 - Reduced-motion-aware transitions powered by Motion
 - Server-side generation of one universal web-root favicon package, followed by a browser-local setup workspace for HTML, React, Next.js, Rails, Node, Node CLI, Gulp, Grunt, and ASP.NET Core
 - Output settings before the Generate button: a root-relative favicon path prefix applied to the manifest's icon URLs, an optional cache-busting version string appended to those URLs, and a toggle to skip embedding FavForge's creator metadata in generated raster images
-- The editor's Generate button triggers that processing directly: it disables the source and setting controls during generation, downloads the resulting ZIP automatically, and offers an accessible "download again" link and package summary — with localized pending, success, and error feedback and no lost editor state on failure
+- The editor validates every visible field and the aggregate upload budget, disables controls during generation, stores the signed-URL result in IndexedDB, and opens the localized ready workspace without losing editor state on failure
 
 ## Generated packages
 
 The generator produces `favforge-favicon-package.zip`, a universal web-root package. A successful generation uploads every generated asset plus that ZIP to a **private** Vercel Blob store under an unguessable per-job prefix, and the generation route returns a typed JSON result with a one-hour, GET-only signed URL for each file. The browser stores only that typed result (URLs and metadata, never the file bytes) in IndexedDB for the same one hour, and opens it at `/your-favicon-is-ready` (or `/es/tu-favicon-esta-listo`); the route itself is shareable only as an empty shell, not as a download link. Package contents depend on what was configured:
 
-- `favicon.ico`, `favicon-96x96.png`, `apple-touch-icon.png`, `site.webmanifest`, and `web-app-manifest/` assets; `favicon.svg` and dedicated dark assets are included only when applicable.
+- `favicon.ico`, `favicon-96x96.png`, `apple-touch-icon.png`, `site.webmanifest`, and `web-app-manifest/` assets; a dedicated dark PNG is included only when configured. SVG uploads are rasterized and their original markup is never redistributed.
 - `README.md` — universal web-root placement and matching markup. The ready workspace provides one copyable universal markup block and manual guidance to locate the target project's actual public asset directory and shared metadata integration point.
 
 Every asset is rendered fresh from its own original source; identical uploads and settings produce the same set of generated files. Generated raster images embed a small creator-metadata tag by default (the same convention used by image editors); the "Skip metadata injection" output setting omits it. The source image's own embedded metadata, if any, is never carried into the output.
 
-Generation happens through an internal, same-origin request handler under `src/app/api/v1/generate` — an implementation detail of the web app, not a published product surface. It is not documented for external or programmatic use, and this refactor does not add network-level access control to it (see [idea.md](idea.md) for the current security posture). The browser editor calls it through a small typed client (`src/lib/api/generate-client.ts`) that never trusts the response: it validates the JSON result's shape, including that every asset/ZIP URL is HTTPS and that `expiresAt` is still in the future, and validates the shape of any error before reading it. Invalid uploads, settings, or storage failures produce a localized, user-facing error message without exposing server details or signed URLs. If Blob storage is not configured, generation fails with a clear localized error rather than falling back to any local/disk storage.
+Generation happens through an internal, same-origin request handler under `src/app/api/v1/generate` — an implementation detail of the web app, not a published product surface. It is not documented for external or programmatic use and requires the external rate-limit policy in [the production hardening runbook](docs/production-hardening.md) before launch. The browser editor calls it through a small typed client (`src/lib/api/generate-client.ts`) that validates the JSON result, HTTPS signed URLs, expiry, and error shape before use. Invalid uploads, settings, or storage failures produce a localized error without exposing server details or signed URLs. If Blob storage is not configured, generation fails rather than falling back to local/disk storage.
 
 ### Copy AI installation prompt
 
@@ -60,6 +60,10 @@ Before deploying, create and connect a **private** Vercel Blob store and set:
 
 Both are server-only environment variables; they must never reach the client bundle.
 
+Also set `SITE_URL` (see "SEO and site metadata" below) on the production environment before launch — without it, canonical/hreflang links stay relative and the sitemap and social-preview images cannot resolve to your real domain.
+
+Copy `.env.example` to `.env.local` for local setup and replace the placeholders. The project targets Node 24 (`.nvmrc`, `engines.node`).
+
 ## Favicon checker
 
 `/checker` and `/es/checker` let a visitor enter any public website URL and get a stateless, evidence-based audit of its favicon setup — nothing is stored, and a report only exists in the active browser session. The checker fetches the page once, discovers `<link>`-declared icon/manifest URLs, fetches a bounded set of those assets, and reports:
@@ -71,9 +75,23 @@ Both are server-only environment variables; they must never reach the client bun
 
 A report is "perfect" only when every required check passes with zero warnings or failures; otherwise the summary is "needs attention" (warnings only) or "incomplete" (at least one failure). Findings carry stable IDs, a category, a severity (`pass`/`warning`/`fail`/`info`), a localized message key the browser maps to its own dictionary copy, and optional short evidence (a normalized path or dimensions) — the server never returns raw HTML, raw manifest text, request headers, resolved IP addresses, or stack traces.
 
-Checking happens through an internal, same-origin route under `src/app/api/v1/check` (Node.js runtime) — not a published or documented API. Its remote-fetch boundary (`src/lib/checker/fetcher.ts`) is SSRF-safe by construction: it resolves DNS itself via a custom `lookup` function supplied to Node's `http`/`https` `request()`, rejects the request if every resolved address falls in a disallowed range (loopback, unspecified, RFC1918/private, link-local, CGNAT, multicast, reserved/documentation, or IPv4-mapped/private IPv6), and only then connects to a validated address — it never calls plain global `fetch()` for the outbound request, since that would re-resolve DNS after validation. Every redirect (capped at 3) is revalidated the same way before being followed. Requests carry no credentials, enforce a per-request timeout, a per-response byte cap, and a shared per-check time/asset budget (`src/lib/checker/limits.ts`), and the checker only ever fetches the submitted document, its declared icon/manifest URLs, and the conventional `/favicon.ico` fallback — it never crawls further, renders the page, or executes scripts. HTML `<link>` discovery uses `node-html-parser` (a small, dependency-light DOM parser) rather than ad-hoc regex; ICO frame directories are parsed directly from the well-documented fixed binary layout (no dependency needed); fetched images are decoded with the same guarded-`sharp` decode-bomb protections (`limitInputPixels`, `unlimited: false`) used for uploads, and SVG bytes are only ever scanned as text against the existing unsafe-content denylist — remote markup is never injected into FavForge's DOM. The browser client (`src/lib/api/check-client.ts`) mirrors the generation client's defensive posture: it validates response content type and report shape before rendering, and preserves the entered URL on error.
+Checking happens through an internal, same-origin route under `src/app/api/v1/check` (Node.js runtime) — not a published API. Its remote-fetch boundary resolves DNS inside the socket lookup, rejects non-public addresses, permits only ports 80/443, and revalidates every redirect. An absolute shared deadline cancels active streams even while bytes arrive; all bodies, including redirects, use the same byte cap, and asset work is concurrency- and count-bounded. Discovery tokenizes `rel`, `sizes`, and manifest `purpose`, honors a safe `<base href>`, and tries later candidates when an earlier one is invalid. Fetched image bytes are decoded with guarded `sharp`; the report contains only bounded, metadata-free PNG data URLs made from the exact inspected bytes, so opening it never contacts the audited site from the browser. The browser client strictly validates enums, counts, URLs, evidence, and preview schemes before rendering.
 
-**Before production deployment, configure an external/edge rate limit for `/api/v1/check`** (for example through Vercel's protection/rate-limiting configuration) — this repository does not implement one, and an in-process/in-memory limiter would not be effective across Vercel's distributed function instances. A passing checker report is an audit, not a certification: real browser, search-engine, and OS behavior can still vary.
+**Before production deployment, configure external/edge policies for both `/api/v1/check` and `/api/v1/generate`** using [the production hardening runbook](docs/production-hardening.md). An in-process limiter would not be consistent across distributed function instances. A passing checker report is an audit, not a certification.
+
+## SEO and site metadata
+
+FavForge itself (not a generated favicon package) ships a complete, truthful metadata baseline via Next.js's App Router file conventions:
+
+- `src/app/favicon.ico`, `src/app/icon.png`, `src/app/apple-icon.png`, and `src/app/opengraph-image.png` — FavForge's own brand mark (a code-drawn "F" monogram and orange dot, no external image, AI image, or icon library), regenerated with `node scripts/generate-brand-assets.mjs` whenever the mark changes and committed as static files. The script is not run during `npm run build`; the committed binaries are the deterministic build input.
+- `src/app/manifest.ts` — describes FavForge itself for install-to-home-screen behavior, referencing only `public/icon-192.png`/`public/icon-512.png` (also produced by the same script).
+- `src/app/robots.ts` and `src/app/sitemap.ts` — `/robots.txt` allows the public site and disallows `/api/` (a crawling preference, not access control); `/sitemap.xml` lists exactly the six stable canonical URLs (English/Spanish landing, generator, checker) and includes no entries at all until `SITE_URL` is configured, since the sitemap protocol requires absolute URLs.
+- `src/lib/seo/site-url.ts` — reads `SITE_URL`, accepting only an absolute `https://` origin with no path/query/credentials. Local dev, tests, and preview builds work fine without it (metadata stays relative and the sitemap stays empty); on an actual Vercel production deployment (`VERCEL_ENV=production`) a missing or invalid value is logged as an explicit `console.error` rather than silently guessing a domain.
+- `src/lib/seo/metadata.ts` — builds each public page's title/description, canonical + reciprocal `en`/`es`/`x-default` hreflang alternates, and a full Open Graph/Twitter payload. Next.js replaces (not merges) nested `openGraph`/`twitter` objects between a layout and a page, so every real page sets its own complete payload rather than relying on the root layout's defaults.
+- Landing, generator, and checker are `index, follow` in both locales; both ready-workspace routes (`/your-favicon-is-ready`, `/es/tu-favicon-esta-listo`), including with a `?result=` query, are `noindex, nofollow` — they are transient and result-dependent, not stable product surfaces.
+- The landing page renders one small, truthful `WebApplication` JSON-LD block (name, current localized description, `DeveloperApplication` category, and the canonical URL when `SITE_URL` is set) — no invented pricing, ratings, reviews, or organization facts.
+
+Set `SITE_URL` (for example `https://favforge.example.com`, no trailing slash or path) on the Vercel production environment before launch. After deploying, verify with `curl -I <site>/favicon.ico`, `<site>/icon.png`, `<site>/apple-icon.png`, `<site>/manifest.webmanifest`, `<site>/robots.txt`, and `<site>/sitemap.xml`, view page source for canonical/hreflang/Open Graph tags, and check social previews with a metadata debugger.
 
 ## Planned features
 
@@ -117,7 +135,7 @@ Checking happens through an internal, same-origin route under `src/app/api/v1/ch
 
 ## Run locally
 
-You need a recent Node.js release and npm.
+You need Node.js 24 and npm.
 
 ```bash
 npm install
@@ -141,7 +159,7 @@ npm start
 Cross-browser coverage for the real upload → customize → generate → download flow lives under `e2e/` and runs with Playwright against a production build.
 
 ```bash
-npx playwright install chromium firefox webkit
+npx playwright install --with-deps chromium firefox webkit
 npm run test:e2e
 ```
 
@@ -159,6 +177,8 @@ src/
 │   │   ├── checker/page.tsx
 │   │   └── [readySlug]/page.tsx
 │   ├── fonts.ts           # Shared next/font setup for the locale layout
+│   ├── favicon.ico, icon.png, apple-icon.png, opengraph-image.png  # FavForge's own brand assets (see "SEO and site metadata")
+│   ├── manifest.ts, robots.ts, sitemap.ts                          # Site-wide metadata routes
 │   └── api/
 │       └── v1/
 │           └── generate/  # Internal generation route handler (same-origin, not a public product surface)
@@ -166,17 +186,21 @@ src/
 │   ├── editor/          # Shared editor state and controls
 │   ├── generator/       # Generator page composition
 │   ├── landing/         # Landing page composition and illustrative visuals
-│   ├── layout/          # Surface-aware Header and page container
+│   ├── layout/          # Surface-aware Header, page container, and shared site footer
 │   ├── motion/          # Reduced-motion-safe entrance animation wrapper
 │   ├── previews/        # Role-aware live preview components (browser tab, search, iOS, Android/maskable)
 │   └── upload/          # File selection and drag-and-drop UI
 ├── lib/
 │   ├── api/              # Shared error contract, server response helper, browser generation client
 │   ├── archive/           # ZIP and ICO container assembly
-│   ├── export-profiles/   # Next.js favicon export profile
+│   ├── export-profiles/   # Single universal web-root package generator
 │   ├── i18n/              # Locale configuration, typed dictionaries, and route-path helpers
-│   └── image/             # Client/server validation, decoding, and transformation
+│   ├── image/             # Client/server validation, decoding, and transformation
+│   └── seo/               # SITE_URL config, shared page-metadata builder, and landing JSON-LD
 └── types/               # Shared favicon domain types
+
+public/        # Static manifest icons (icon-192.png, icon-512.png)
+scripts/       # generate-brand-assets.mjs — one-off FavForge brand-mark generator, run manually
 ```
 
 The validated `[lang]` tree is the one localized page implementation. A narrow `src/proxy.ts` internally rewrites only the known unprefixed English page routes to its `en` branch, so the browser continues to show canonical English URLs. Spanish routes use the `es` branch directly; the ready-workspace page validates its locale-specific slug. Legacy `/en` redirects are still handled as static rules in `next.config.ts`.
@@ -187,7 +211,7 @@ Reusable implementation briefs can be kept under `prompts/`; permanent product d
 
 ## Status
 
-Phase 1 and Phase 2 are both implemented. The product frontpage (`/`, `/es`) is separate from the generator tool (`/generator`, `/es/generator`); the generator's Generate button drives server-side generation (Next.js profile only) end to end across the regular, dark, Apple Touch, and manifest icon roles: it submits the current source images and settings, downloads the resulting ZIP automatically, and offers a download-again link and package summary, with accessible localized feedback for pending, success, and failure states. This flow has Playwright coverage across Chromium, Firefox, and WebKit, run locally with `npm run test:e2e` and in CI on every push and pull request.
+Phase 1 and Phase 2 are implemented. The generator produces one universal web-root package across the regular, dark, Apple Touch, and manifest roles, stores the result privately, and navigates to a browser-local ready workspace with download, markup, and AI-installation actions. Unit tests cover real generation; browser E2E mocks only the external storage response and covers the current JSON → IndexedDB → ready-workspace flow across Chromium, Firefox, and WebKit.
 
 ## Coding-agent harness
 

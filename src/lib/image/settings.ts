@@ -8,6 +8,7 @@ export const MAX_NAME_LENGTH = 60;
 export const MAX_SHORT_NAME_LENGTH = 30;
 export const MAX_BASE_PATH_LENGTH = 200;
 export const MAX_VERSION_LENGTH = 40;
+const SAFE_BASE_PATH = /^\/(?:[A-Za-z0-9._~-]+\/)*[A-Za-z0-9._~-]*\/?$/;
 
 export const iconSettingsSchema: z.ZodType<IconSettings> = z
   .object({
@@ -48,7 +49,12 @@ export const basePathSchema = z
   .refine((value) => !CONTROL_CHARS.test(value), "must not contain control characters")
   .refine((value) => !/\s/.test(value), "must not contain whitespace")
   .refine((value) => value.startsWith("/"), "must start with /")
-  .refine((value) => !value.includes("://"), "must be a root-relative path, not an absolute URL");
+  .refine((value) => SAFE_BASE_PATH.test(value), "must contain only safe URL path segments")
+  .refine(
+    (value) => !value.split("/").some((segment) => segment === "." || segment === ".."),
+    "must not contain dot segments",
+  )
+  .transform((value) => (value === "/" || value.endsWith("/") ? value : `${value}/`));
 
 /** An optional cache-busting token: empty (unset) or letters/digits/dot/dash/underscore, safe to append as a URL query value unescaped. */
 export const versionSchema = z

@@ -44,7 +44,7 @@ export type LocaleCopy = {
     errorInternal: string;
   };
   previews: { browserHeading: string; searchHeading: string; iosHeading: string; androidHeading: string };
-  ready: { manualHeading: string; copyMarkup: string; markupCopied: string; copyAiPrompt: string; aiPromptCopied: string };
+  ready: { heading: string; download: string; recoveryHeading: string; manualHeading: string; copyMarkup: string; markupCopied: string; copyAiPrompt: string; aiPromptCopied: string };
 };
 
 /** Mirrors src/lib/i18n/dictionaries.ts. Kept intentionally minimal: only the copy E2E scenarios assert on. */
@@ -110,7 +110,7 @@ export const localeCopy: Record<"en" | "es", LocaleCopy> = {
       errorInternal: "Generation failed on the server. Please retry.",
     },
     previews: { browserHeading: "Browser tab", searchHeading: "Search result", iosHeading: "iOS home screen", androidHeading: "Android home screen" },
-    ready: { manualHeading: "Manual installation", copyMarkup: "Copy favicon markup", markupCopied: "Favicon markup copied.", copyAiPrompt: "Copy AI installation prompt", aiPromptCopied: "AI installation prompt copied." },
+    ready: { heading: "Your favicon is ready", download: "Download favicon package", recoveryHeading: "Your package is no longer available", manualHeading: "Manual installation", copyMarkup: "Copy favicon markup", markupCopied: "Favicon markup copied.", copyAiPrompt: "Copy AI installation prompt", aiPromptCopied: "AI installation prompt copied." },
   },
   es: {
     locale: "es",
@@ -173,6 +173,6 @@ export const localeCopy: Record<"en" | "es", LocaleCopy> = {
       errorInternal: "La generación falló en el servidor. Vuelve a intentarlo.",
     },
     previews: { browserHeading: "Pestaña del navegador", searchHeading: "Resultado de búsqueda", iosHeading: "Pantalla de inicio de iOS", androidHeading: "Pantalla de inicio de Android" },
-    ready: { manualHeading: "Instalación manual", copyMarkup: "Copiar marcado de favicon", markupCopied: "Marcado de favicon copiado.", copyAiPrompt: "Copiar prompt de instalación con IA", aiPromptCopied: "Prompt de instalación con IA copiado." },
+    ready: { heading: "Tu favicon está listo", download: "Descargar paquete de favicon", recoveryHeading: "Tu paquete ya no está disponible", manualHeading: "Instalación manual", copyMarkup: "Copiar marcado de favicon", markupCopied: "Marcado de favicon copiado.", copyAiPrompt: "Copiar prompt de instalación con IA", aiPromptCopied: "Prompt de instalación con IA copiado." },
   },
 };

@@ -28,6 +28,7 @@ export type Dictionary = {
     spanish: string;
     skipToContent: string;
   };
+  footer: { description: string };
   landing: {
     metadata: { title: string; description: string };
     hero: {
@@ -52,7 +53,6 @@ export type Dictionary = {
       description: string;
       cta: string;
     };
-    footer: { description: string };
   };
   generator: {
     metadata: { title: string; description: string };
@@ -135,13 +135,14 @@ export type Dictionary = {
       INVALID_SETTINGS: string;
       STORAGE_UNAVAILABLE: string;
       STORAGE_FAILED: string;
+      RATE_LIMITED: string;
       storage: string;
       genericApi: string;
       network: string;
       invalidResponse: string;
     };
   };
-  ready: { metadata: { title: string; description: string }; heading: string; description: string; download: string; startAnother: string; recoveryHeading: string; recoveryDescription: string; manualHeading: string; manualSteps: [string, string, string, string]; markupNote: string; copyMarkup: string; markupCopied: string; markupCopyError: string; platformNote: string; expiryNote: string; copyAiPrompt: string; aiPromptCopied: string; aiPromptCopyError: string };
+  ready: { metadata: { title: string; description: string }; loading: string; heading: string; description: string; download: string; downloading: string; downloadError: string; startAnother: string; recoveryHeading: string; recoveryDescription: string; manualHeading: string; manualSteps: [string, string, string, string]; markupNote: string; copyMarkup: string; markupCopied: string; markupCopyError: string; platformNote: string; expiryNote: string; expiresSoon: string; copyAiPrompt: string; aiPromptCopied: string; aiPromptCopyError: string };
   previews: {
     browserTab: string;
     siteTitle: string;
@@ -186,6 +187,7 @@ export type Dictionary = {
       UNREACHABLE_TARGET: string;
       FETCH_TIMEOUT: string;
       RESPONSE_TOO_LARGE: string;
+      RATE_LIMITED: string;
       INTERNAL_ERROR: string;
       network: string;
       invalidResponse: string;
@@ -217,6 +219,9 @@ const dictionaries: Record<Locale, Dictionary> = {
       english: "English",
       spanish: "Spanish",
       skipToContent: "Skip to content",
+    },
+    footer: {
+      description: "FavForge is a developer-focused portfolio project for previewing and generating favicon packages.",
     },
     landing: {
       metadata: {
@@ -258,14 +263,11 @@ const dictionaries: Record<Locale, Dictionary> = {
         description: "Upload one image and leave with a complete, framework-ready package in a couple of minutes.",
         cta: "Go to the generator",
       },
-      footer: {
-        description: "FavForge is a developer-focused portfolio project for previewing and generating favicon packages.",
-      },
     },
     generator: {
       metadata: {
         title: "FavForge Generator — Build your favicon package",
-        description: "Upload a PNG, JPEG, or SVG, customize scale and background, then generate and download a validated Next.js favicon package.",
+        description: "Upload a PNG, JPEG, or SVG, customize scale and background, then generate a validated universal favicon package.",
       },
       eyebrow: "Favicon generator",
       title: "Build your favicon package",
@@ -375,7 +377,7 @@ const dictionaries: Record<Locale, Dictionary> = {
       filesHeading: "Included files",
       readmeNote: "See the included README.md for exact placement and manifest setup.",
       errors: {
-        FILE_TOO_LARGE: "One of your source images exceeds the 4 MB limit.",
+        FILE_TOO_LARGE: "Your source images exceed the 4 MB total upload limit.",
         UNSUPPORTED_IMAGE_TYPE: "Use a PNG, JPEG, or SVG source image.",
         UNPROCESSABLE_IMAGE: "One of your images could not be processed safely. Try another source.",
         OUTPUT_TOO_LARGE: "The resulting package exceeded the supported download size. Try simpler artwork or another source.",
@@ -383,13 +385,14 @@ const dictionaries: Record<Locale, Dictionary> = {
         INVALID_SETTINGS: "Some of your settings were invalid. Review the highlighted fields and try again.",
         STORAGE_UNAVAILABLE: "Favicon storage is temporarily unavailable. Please try again shortly.",
         STORAGE_FAILED: "FavForge could not store the generated package. Please retry.",
+        RATE_LIMITED: "Too many packages were requested. Wait a moment and try again.",
         storage: "FavForge could not save this package in your browser. Please retry.",
         genericApi: "The generation request was invalid. Review your source and settings.",
         network: "FavForge could not reach the generation service. Check your connection and retry.",
         invalidResponse: "FavForge received an invalid response. Please retry.",
       },
     },
-    ready: { metadata: { title: "Your favicon is ready — FavForge", description: "Download your favicon package with universal installation guidance." }, heading: "Your favicon is ready", description: "Download the package, then follow one guide that adapts to your project.", download: "Download favicon package", startAnother: "Start another favicon", recoveryHeading: "Your package is no longer available", recoveryDescription: "This temporary browser-local result may have expired. Generate a new package to continue.", manualHeading: "Manual installation", manualSteps: ["Download the favicon package.", "Extract its generated assets into your website's publicly served asset directory (PUBLIC_FOLDER), preserving every relative path, especially web-app-manifest/ and site.webmanifest.", "Find the one shared document head or metadata integration point for the site. Inspect existing favicon declarations, then add or merge the generated declarations once; never duplicate them per page or blindly replace metadata.", "Deploy and verify the real website. Browser caches and platform behavior can take time to update."], markupNote: "This universal markup is a reference. Projects with a metadata API should express the same declarations through their established mechanism.", copyMarkup: "Copy favicon markup", markupCopied: "Favicon markup copied.", markupCopyError: "Couldn’t copy the favicon markup. Select and copy it manually.", platformNote: "Favicon behavior varies by browser; verify the deployed site.", expiryNote: "These download links expire one hour after generation.", copyAiPrompt: "Copy AI installation prompt", aiPromptCopied: "AI installation prompt copied.", aiPromptCopyError: "Couldn’t copy the prompt. Select and copy it manually." },
+    ready: { metadata: { title: "Your favicon is ready — FavForge", description: "Download your favicon package with universal installation guidance." }, loading: "Loading your favicon package…", heading: "Your favicon is ready", description: "Download the package, then follow one guide that adapts to your project.", download: "Download favicon package", downloading: "Downloading package…", downloadError: "The package could not be downloaded. Try again before the links expire.", startAnother: "Start another favicon", recoveryHeading: "Your package is no longer available", recoveryDescription: "This temporary browser-local result may have expired. Generate a new package to continue.", manualHeading: "Manual installation", manualSteps: ["Download the favicon package.", "Extract its generated assets into your website's publicly served asset directory (PUBLIC_FOLDER), preserving every relative path, especially web-app-manifest/ and site.webmanifest.", "Find the one shared document head or metadata integration point for the site. Inspect existing favicon declarations, then add or merge the generated declarations once; never duplicate them per page or blindly replace metadata.", "Deploy and verify the real website. Browser caches and platform behavior can take time to update."], markupNote: "This universal markup is a reference. Projects with a metadata API should express the same declarations through their established mechanism.", copyMarkup: "Copy favicon markup", markupCopied: "Favicon markup copied.", markupCopyError: "Couldn’t copy the favicon markup. Select and copy it manually.", platformNote: "Favicon behavior varies by browser; verify the deployed site.", expiryNote: "These download links expire one hour after generation.", expiresSoon: "These links expire in about {minutes} minute(s).", copyAiPrompt: "Copy AI installation prompt", aiPromptCopied: "AI installation prompt copied.", aiPromptCopyError: "Couldn’t copy the prompt. Select and copy it manually." },
     previews: {
       browserTab: "Browser tab",
       siteTitle: "My awesome website",
@@ -464,6 +467,7 @@ const dictionaries: Record<Locale, Dictionary> = {
         UNREACHABLE_TARGET: "The website couldn't be reached. Check the address and try again.",
         FETCH_TIMEOUT: "The check took too long and timed out. Try again in a moment.",
         RESPONSE_TOO_LARGE: "One of the site's responses was too large to check.",
+        RATE_LIMITED: "Too many checks were requested. Wait a moment and try again.",
         INTERNAL_ERROR: "The check failed on our end. Please retry.",
         network: "Couldn't reach FavForge. Check your connection and try again.",
         invalidResponse: "Received an unexpected response. Please retry.",
@@ -556,6 +560,9 @@ const dictionaries: Record<Locale, Dictionary> = {
       spanish: "Español",
       skipToContent: "Saltar al contenido",
     },
+    footer: {
+      description: "FavForge es un proyecto de portafolio para desarrolladores enfocado en previsualizar y generar paquetes de favicons.",
+    },
     landing: {
       metadata: {
         title: "FavForge — Generador de favicons para desarrolladores",
@@ -596,14 +603,11 @@ const dictionaries: Record<Locale, Dictionary> = {
         description: "Sube una imagen y obtén un paquete completo y listo para tu framework en un par de minutos.",
         cta: "Ir al generador",
       },
-      footer: {
-        description: "FavForge es un proyecto de portafolio para desarrolladores enfocado en previsualizar y generar paquetes de favicons.",
-      },
     },
     generator: {
       metadata: {
         title: "Generador de FavForge — Crea tu paquete de favicons",
-        description: "Sube un PNG, JPEG o SVG, ajusta la escala y el fondo, y luego genera y descarga un paquete de favicons validado para Next.js.",
+        description: "Sube un PNG, JPEG o SVG, ajusta la escala y el fondo, y luego genera un paquete universal de favicons validado.",
       },
       eyebrow: "Generador de favicons",
       title: "Crea tu paquete de favicons",
@@ -713,7 +717,7 @@ const dictionaries: Record<Locale, Dictionary> = {
       filesHeading: "Archivos incluidos",
       readmeNote: "Consulta el README.md incluido para la ubicación exacta y la configuración del manifest.",
       errors: {
-        FILE_TOO_LARGE: "Una de tus imágenes de origen supera el límite de 4 MB.",
+        FILE_TOO_LARGE: "Tus imágenes de origen superan el límite total de subida de 4 MB.",
         UNSUPPORTED_IMAGE_TYPE: "Usa una imagen de origen PNG, JPEG o SVG.",
         UNPROCESSABLE_IMAGE: "Una de tus imágenes no se pudo procesar de forma segura. Prueba con otra imagen de origen.",
         OUTPUT_TOO_LARGE: "El paquete resultante superó el tamaño de descarga admitido. Prueba con un diseño más simple u otra imagen.",
@@ -721,13 +725,14 @@ const dictionaries: Record<Locale, Dictionary> = {
         INVALID_SETTINGS: "Algunos de tus ajustes no eran válidos. Revisa los campos indicados e inténtalo de nuevo.",
         STORAGE_UNAVAILABLE: "El almacenamiento de favicons no está disponible temporalmente. Inténtalo de nuevo en unos minutos.",
         STORAGE_FAILED: "FavForge no pudo almacenar el paquete generado. Vuelve a intentarlo.",
+        RATE_LIMITED: "Se solicitaron demasiados paquetes. Espera un momento e inténtalo de nuevo.",
         storage: "FavForge no pudo guardar este paquete en tu navegador. Vuelve a intentarlo.",
         genericApi: "La solicitud de generación no es válida. Revisa tu imagen de origen y la configuración.",
         network: "FavForge no pudo conectarse al servicio de generación. Revisa tu conexión e inténtalo de nuevo.",
         invalidResponse: "FavForge recibió una respuesta no válida. Vuelve a intentarlo.",
       },
     },
-    ready: { metadata: { title: "Tu favicon está listo — FavForge", description: "Descarga tu paquete de favicon con una guía de instalación universal." }, heading: "Tu favicon está listo", description: "Descarga el paquete y sigue una sola guía que se adapta a tu proyecto.", download: "Descargar paquete de favicon", startAnother: "Crear otro favicon", recoveryHeading: "Tu paquete ya no está disponible", recoveryDescription: "Este resultado temporal del navegador puede haber vencido. Genera un paquete nuevo para continuar.", manualHeading: "Instalación manual", manualSteps: ["Descarga el paquete de favicon.", "Extrae los assets generados en el directorio de assets servido públicamente por tu sitio (PUBLIC_FOLDER), preservando todas las rutas relativas, especialmente web-app-manifest/ y site.webmanifest.", "Encuentra el único punto compartido de integración de head o metadata del sitio. Inspecciona las declaraciones de favicon existentes y agrega o fusiona las generadas una sola vez; nunca las dupliques por página ni reemplaces metadata a ciegas.", "Despliega y verifica el sitio real. La caché del navegador y el comportamiento de cada plataforma pueden tardar en actualizarse."], markupNote: "Este marcado universal es una referencia. Los proyectos con una API de metadata deben expresar las mismas declaraciones mediante su mecanismo establecido.", copyMarkup: "Copiar marcado de favicon", markupCopied: "Marcado de favicon copiado.", markupCopyError: "No se pudo copiar el marcado de favicon. Selecciónalo y cópialo manualmente.", platformNote: "El comportamiento de favicon varía según el navegador; verifica el sitio desplegado.", expiryNote: "Estos enlaces de descarga vencen una hora después de la generación.", copyAiPrompt: "Copiar prompt de instalación con IA", aiPromptCopied: "Prompt de instalación con IA copiado.", aiPromptCopyError: "No se pudo copiar el prompt. Selecciónalo y cópialo manualmente." },
+    ready: { metadata: { title: "Tu favicon está listo — FavForge", description: "Descarga tu paquete de favicon con una guía de instalación universal." }, loading: "Cargando tu paquete de favicon…", heading: "Tu favicon está listo", description: "Descarga el paquete y sigue una sola guía que se adapta a tu proyecto.", download: "Descargar paquete de favicon", downloading: "Descargando paquete…", downloadError: "No se pudo descargar el paquete. Inténtalo de nuevo antes de que venzan los enlaces.", startAnother: "Crear otro favicon", recoveryHeading: "Tu paquete ya no está disponible", recoveryDescription: "Este resultado temporal del navegador puede haber vencido. Genera un paquete nuevo para continuar.", manualHeading: "Instalación manual", manualSteps: ["Descarga el paquete de favicon.", "Extrae los assets generados en el directorio de assets servido públicamente por tu sitio (PUBLIC_FOLDER), preservando todas las rutas relativas, especialmente web-app-manifest/ y site.webmanifest.", "Encuentra el único punto compartido de integración de head o metadata del sitio. Inspecciona las declaraciones de favicon existentes y agrega o fusiona las generadas una sola vez; nunca las dupliques por página ni reemplaces metadata a ciegas.", "Despliega y verifica el sitio real. La caché del navegador y el comportamiento de cada plataforma pueden tardar en actualizarse."], markupNote: "Este marcado universal es una referencia. Los proyectos con una API de metadata deben expresar las mismas declaraciones mediante su mecanismo establecido.", copyMarkup: "Copiar marcado de favicon", markupCopied: "Marcado de favicon copiado.", markupCopyError: "No se pudo copiar el marcado de favicon. Selecciónalo y cópialo manualmente.", platformNote: "El comportamiento de favicon varía según el navegador; verifica el sitio desplegado.", expiryNote: "Estos enlaces de descarga vencen una hora después de la generación.", expiresSoon: "Estos enlaces vencen en aproximadamente {minutes} minuto(s).", copyAiPrompt: "Copiar prompt de instalación con IA", aiPromptCopied: "Prompt de instalación con IA copiado.", aiPromptCopyError: "No se pudo copiar el prompt. Selecciónalo y cópialo manualmente." },
     previews: {
       browserTab: "Pestaña del navegador",
       siteTitle: "Mi sitio web increíble",
@@ -802,6 +807,7 @@ const dictionaries: Record<Locale, Dictionary> = {
         UNREACHABLE_TARGET: "No se pudo acceder al sitio web. Verifica la dirección e inténtalo de nuevo.",
         FETCH_TIMEOUT: "La revisión tardó demasiado y se agotó el tiempo. Inténtalo de nuevo en un momento.",
         RESPONSE_TOO_LARGE: "Una de las respuestas del sitio era demasiado grande para revisarla.",
+        RATE_LIMITED: "Se solicitaron demasiadas revisiones. Espera un momento e inténtalo de nuevo.",
         INTERNAL_ERROR: "La revisión falló de nuestro lado. Vuelve a intentarlo.",
         network: "No se pudo contactar a FavForge. Revisa tu conexión e inténtalo de nuevo.",
         invalidResponse: "Se recibió una respuesta inesperada. Vuelve a intentarlo.",

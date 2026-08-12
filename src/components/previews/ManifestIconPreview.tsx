@@ -109,12 +109,14 @@ export function ManifestIconPreview({
                 id="manifest-name"
                 type="text"
                 value={name}
+                aria-invalid={nameInvalid}
+                aria-describedby={nameInvalid ? "manifest-name-error" : undefined}
                 disabled={disabled}
                 onChange={(event) => onNameChange(event.target.value)}
                 className="mt-2 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-zinc-900"
                 maxLength={MAX_NAME_LENGTH + 20}
               />
-              {nameInvalid && <InlineAlert className="mt-1.5 text-xs">{copy.nameInvalid}</InlineAlert>}
+              {nameInvalid && <InlineAlert id="manifest-name-error" className="mt-1.5 text-xs">{copy.nameInvalid}</InlineAlert>}
             </div>
             <div>
               <label htmlFor="manifest-short-name" className="text-sm font-medium text-zinc-800">{copy.shortName}</label>
@@ -122,13 +124,15 @@ export function ManifestIconPreview({
                 id="manifest-short-name"
                 type="text"
                 value={shortName}
+                aria-invalid={shortNameTooLong}
+                aria-describedby={shortNameTooLong ? "manifest-short-name-help manifest-short-name-error" : "manifest-short-name-help"}
                 disabled={disabled}
                 onChange={(event) => onShortNameChange(event.target.value)}
                 className="mt-2 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-zinc-900"
                 maxLength={MAX_SHORT_NAME_LENGTH + 20}
               />
-              <p className="mt-1.5 text-xs text-zinc-500">{copy.shortNameHelp}</p>
-              {shortNameTooLong && <InlineAlert className="mt-1.5 text-xs">{copy.shortNameInvalid}</InlineAlert>}
+              <p id="manifest-short-name-help" className="mt-1.5 text-xs text-zinc-500">{copy.shortNameHelp}</p>
+              {shortNameTooLong && <InlineAlert id="manifest-short-name-error" className="mt-1.5 text-xs">{copy.shortNameInvalid}</InlineAlert>}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Header } from "@/components/layout/Header";
 import { Container } from "@/components/layout/Container";
-import { Reveal } from "@/components/motion/Reveal";
+import { Reveal, RevealItem } from "@/components/motion/Reveal";
 import { FlowVisual } from "@/components/landing/FlowVisual";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
@@ -30,6 +30,16 @@ const CAPABILITY_ICONS = [
 
 type LandingPageProps = { locale: Locale; dictionary: Dictionary };
 
+/** Decorative section rhythm marker (index numeral + rule); purely visual, never announced to assistive tech. */
+function SectionMarker({ index, className = "" }: { index: string; className?: string }) {
+  return (
+    <div aria-hidden="true" className={`flex w-fit items-center gap-3 text-zinc-400 ${className}`}>
+      <span className="font-mono text-xs font-semibold tracking-[0.16em]">{index}</span>
+      <span className="h-px w-8 bg-zinc-300" />
+    </div>
+  );
+}
+
 export function LandingPage({ locale, dictionary }: LandingPageProps) {
   const { landing } = dictionary;
   const generatorHref = generatorPath(locale);
@@ -41,12 +51,23 @@ export function LandingPage({ locale, dictionary }: LandingPageProps) {
         <Container className="pt-14 pb-16 sm:pt-20 sm:pb-24">
           <section className="grid items-center gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
             <div>
-              <Reveal>
-                <p className="mb-3 font-mono text-xs font-semibold uppercase tracking-[0.2em] text-orange-700">{landing.hero.eyebrow}</p>
-                <h1 className="text-4xl font-semibold tracking-[-0.04em] text-zinc-950 sm:text-5xl">{landing.hero.title}</h1>
-                <p className="mt-4 max-w-xl text-base leading-7 text-zinc-600 sm:text-lg">{landing.hero.description}</p>
+              <Reveal staggerChildren={0.08}>
+                <RevealItem>
+                  <span className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-3 py-1 font-mono text-xs font-semibold tracking-[0.16em] text-orange-700 uppercase">
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-orange-600" />
+                    {landing.hero.eyebrow}
+                  </span>
+                </RevealItem>
+                <RevealItem className="mt-4">
+                  <h1 className="text-4xl font-semibold tracking-[-0.04em] text-zinc-950 sm:text-5xl lg:text-[3.4rem] lg:leading-[1.05]">
+                    {landing.hero.title}
+                  </h1>
+                </RevealItem>
+                <RevealItem className="mt-4">
+                  <p className="max-w-xl text-base leading-7 text-zinc-600 sm:text-lg">{landing.hero.description}</p>
+                </RevealItem>
               </Reveal>
-              <Reveal delay={0.1}>
+              <Reveal delay={0.34}>
                 <div className="mt-8 flex flex-wrap items-center gap-4">
                   <Link
                     href={generatorHref}
@@ -63,7 +84,7 @@ export function LandingPage({ locale, dictionary }: LandingPageProps) {
                 </div>
               </Reveal>
             </div>
-            <Reveal delay={0.2}>
+            <Reveal delay={0.44} staggerChildren={0.12}>
               <FlowVisual />
             </Reveal>
           </section>
@@ -72,20 +93,30 @@ export function LandingPage({ locale, dictionary }: LandingPageProps) {
         <Container className="pb-16 sm:pb-24">
           <Reveal mode="onView">
             <section id="features" aria-labelledby="features-heading" className="scroll-mt-20 border-t border-zinc-200 pt-12 sm:pt-16">
-              <h2 id="features-heading" className="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">
+              <SectionMarker index="01" />
+              <h2 id="features-heading" className="mt-3 text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">
                 {landing.capabilities.heading}
               </h2>
-              <ul className="mt-8 grid gap-6 sm:grid-cols-3">
-                {landing.capabilities.items.map((item, index) => (
-                  <li key={item.title} className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
-                    <div aria-hidden="true" className="mb-3 grid size-9 place-items-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-700">
-                      {CAPABILITY_ICONS[index]}
-                    </div>
-                    <h3 className="text-sm font-semibold text-zinc-950">{item.title}</h3>
-                    <p className="mt-1.5 text-sm leading-6 text-zinc-600">{item.description}</p>
-                  </li>
-                ))}
-              </ul>
+              <Reveal mode="onView" staggerChildren={0.1} className="mt-8">
+                <ul className="grid gap-6 sm:grid-cols-3">
+                  {landing.capabilities.items.map((item, index) => (
+                    <RevealItem
+                      as="li"
+                      key={item.title}
+                      className="group rounded-xl border border-zinc-200 bg-white p-5 shadow-sm transition-colors hover:border-zinc-300 hover:shadow-md"
+                    >
+                      <div
+                        aria-hidden="true"
+                        className="mb-3 grid size-9 place-items-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-700 transition-colors group-hover:border-orange-200 group-hover:bg-orange-50 group-hover:text-orange-700"
+                      >
+                        {CAPABILITY_ICONS[index]}
+                      </div>
+                      <h3 className="text-sm font-semibold text-zinc-950">{item.title}</h3>
+                      <p className="mt-1.5 text-sm leading-6 text-zinc-600">{item.description}</p>
+                    </RevealItem>
+                  ))}
+                </ul>
+              </Reveal>
             </section>
           </Reveal>
         </Container>
@@ -93,7 +124,8 @@ export function LandingPage({ locale, dictionary }: LandingPageProps) {
         <Container className="pb-16 sm:pb-24">
           <Reveal mode="onView">
             <section id="package" aria-labelledby="package-heading" className="scroll-mt-20 border-t border-zinc-200 pt-12 sm:pt-16">
-              <div className="grid gap-8 lg:grid-cols-2 lg:items-center lg:gap-14">
+              <SectionMarker index="02" />
+              <div className="mt-3 grid gap-8 lg:grid-cols-2 lg:items-center lg:gap-14">
                 <div>
                   <h2 id="package-heading" className="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">
                     {landing.package.heading}
@@ -106,16 +138,25 @@ export function LandingPage({ locale, dictionary }: LandingPageProps) {
                     {landing.package.cta}
                   </Link>
                 </div>
-                <ul className="rounded-xl border border-zinc-200 bg-zinc-950 p-5 font-mono text-xs leading-6 text-zinc-100">
-                  {landing.package.files.map((file) => (
-                    <li key={file} className="flex items-center gap-2 py-1">
-                      <span aria-hidden="true" className="text-zinc-500">
-                        ›
-                      </span>
-                      <span>{file}</span>
-                    </li>
-                  ))}
-                </ul>
+                <Reveal mode="onView" staggerChildren={0.06}>
+                  <div className="overflow-hidden rounded-xl border border-zinc-200 bg-zinc-950 shadow-sm">
+                    <div aria-hidden="true" className="flex items-center gap-1.5 border-b border-zinc-800 px-4 py-2.5">
+                      <span className="size-2 rounded-full bg-zinc-700" />
+                      <span className="size-2 rounded-full bg-zinc-700" />
+                      <span className="size-2 rounded-full bg-zinc-700" />
+                    </div>
+                    <ul className="p-5 font-mono text-xs leading-6 text-zinc-100">
+                      {landing.package.files.map((file) => (
+                        <RevealItem as="li" key={file} className="flex items-center gap-2 py-1">
+                          <span aria-hidden="true" className="text-zinc-500">
+                            ›
+                          </span>
+                          <span>{file}</span>
+                        </RevealItem>
+                      ))}
+                    </ul>
+                  </div>
+                </Reveal>
               </div>
             </section>
           </Reveal>
@@ -123,29 +164,25 @@ export function LandingPage({ locale, dictionary }: LandingPageProps) {
 
         <Container className="pb-16 sm:pb-20">
           <Reveal mode="onView">
-            <section aria-labelledby="final-cta-heading" className="rounded-2xl border border-zinc-200 bg-zinc-50 p-8 text-center sm:p-12">
-              <h2 id="final-cta-heading" className="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">
-                {landing.finalCta.heading}
-              </h2>
-              <p className="mx-auto mt-3 max-w-md text-base leading-7 text-zinc-600">{landing.finalCta.description}</p>
-              <Link
-                href={generatorHref}
-                className="mt-6 inline-block rounded-lg bg-zinc-950 px-5 py-3 text-sm font-semibold text-white shadow-sm outline-none transition-colors hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2"
-              >
-                {landing.finalCta.cta}
-              </Link>
+            <section aria-labelledby="final-cta-heading" className="relative overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-50 p-8 text-center sm:p-12">
+              <div aria-hidden="true" className="bg-grid-faint pointer-events-none absolute inset-0 opacity-60" />
+              <div className="relative">
+                <SectionMarker index="03" className="mx-auto" />
+                <h2 id="final-cta-heading" className="mt-4 text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">
+                  {landing.finalCta.heading}
+                </h2>
+                <p className="mx-auto mt-3 max-w-md text-base leading-7 text-zinc-600">{landing.finalCta.description}</p>
+                <Link
+                  href={generatorHref}
+                  className="mt-6 inline-block rounded-lg bg-zinc-950 px-5 py-3 text-sm font-semibold text-white shadow-sm outline-none transition-colors hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2"
+                >
+                  {landing.finalCta.cta}
+                </Link>
+              </div>
             </section>
           </Reveal>
         </Container>
       </main>
-      <footer className="border-t border-zinc-200 py-10">
-        <Container className="flex flex-col items-center gap-2 text-center">
-          <p className="text-sm font-semibold tracking-tight text-zinc-950">
-            FavForge<span className="text-orange-600">.</span>
-          </p>
-          <p className="max-w-md text-xs text-zinc-500">{landing.footer.description}</p>
-        </Container>
-      </footer>
     </>
   );
 }

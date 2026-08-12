@@ -62,13 +62,15 @@ export function AppleIconPreview({
               id="apple-app-name"
               type="text"
               value={appName}
+              aria-invalid={appNameTooLong}
+              aria-describedby={appNameTooLong ? "apple-app-name-help apple-app-name-error" : "apple-app-name-help"}
               disabled={disabled}
               onChange={(event) => onAppNameChange(event.target.value)}
               className="mt-2 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-zinc-900"
               maxLength={MAX_NAME_LENGTH + 20}
             />
-            <p className="mt-1.5 text-xs text-zinc-500">{copy.appNameHelp}</p>
-            {appNameTooLong && <InlineAlert className="mt-1.5 text-xs">{copy.appNameInvalid}</InlineAlert>}
+            <p id="apple-app-name-help" className="mt-1.5 text-xs text-zinc-500">{copy.appNameHelp}</p>
+            {appNameTooLong && <InlineAlert id="apple-app-name-error" className="mt-1.5 text-xs">{copy.appNameInvalid}</InlineAlert>}
           </div>
         }
       />

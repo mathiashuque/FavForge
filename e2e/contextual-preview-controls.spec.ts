@@ -1,11 +1,12 @@
 import { test, expect } from "@playwright/test";
 import { localeCopy } from "./fixtures/copy";
 import { svgFile } from "./fixtures/files";
-import { uploadViaKeyboard } from "./fixtures/actions";
+import { mockGenerationSuccess, uploadViaKeyboard } from "./fixtures/actions";
 
 for (const copy of Object.values(localeCopy)) {
   test(`${copy.locale}: Apple and manifest controls live in their preview cards and the generate action lives in the sticky left column`, async ({ page }) => {
     await page.goto(copy.generatorPath);
+    await mockGenerationSuccess(page);
     await uploadViaKeyboard(page, svgFile(), copy.locale);
 
     const iosRegion = page.getByRole("region", { name: copy.previews.iosHeading });
@@ -47,9 +48,7 @@ for (const copy of Object.values(localeCopy)) {
       expect(generateBox.x + generateBox.width).toBeLessThanOrEqual(androidBox.x + 1);
     }
 
-    const downloadPromise = page.waitForEvent("download");
     await generateButtons.click();
-    const download = await downloadPromise;
-    expect(download.suggestedFilename()).toBe("favforge-nextjs.zip");
+    await expect(page.getByRole("heading", { name: copy.ready.heading })).toBeVisible();
   });
 }

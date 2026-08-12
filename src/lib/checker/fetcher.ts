@@ -3,7 +3,7 @@ import { request as httpsRequest } from "node:https";
 import { promises as dns } from "node:dns";
 import type { LookupAddress } from "node:dns";
 import { ApiError } from "@/lib/api/response";
-import { isDisallowedAddress, resolveAndValidateRedirectTarget } from "./url-safety";
+import { isDisallowedAddress, isIpLiteralHostname, parseCheckerTargetUrl, resolveAndValidateRedirectTarget } from "./url-safety";
 import { CHECKER_USER_AGENT, MAX_REDIRECTS, MAX_RESPONSE_BYTES, REQUEST_TIMEOUT_MS } from "./limits";
 
 /**
@@ -60,10 +60,29 @@ async function validatedLookup(hostname: string): Promise<LookupAddress[]> {
   return safe;
 }
 
-function performRequest(url: URL, budgetRemainingMs: number): Promise<FetchedResource> {
+function performRequest(url: URL, deadlineAt: number): Promise<FetchedResource> {
   return new Promise((resolve, reject) => {
     const transport = url.protocol === "https:" ? httpsRequest : httpRequest;
+    const budgetRemainingMs = deadlineAt - Date.now();
     const timeoutMs = Math.max(1, Math.min(REQUEST_TIMEOUT_MS, budgetRemainingMs));
+    let settled = false;
+    let responseStream: import("node:http").IncomingMessage | undefined;
+
+    const finish = (result: FetchedResource) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(deadlineTimer);
+      resolve(result);
+    };
+
+    const fail = (error: CheckerFetchError) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(deadlineTimer);
+      responseStream?.destroy();
+      req.destroy();
+      reject(error);
+    };
 
     const req = transport(
       {
@@ -94,57 +113,42 @@ function performRequest(url: URL, budgetRemainingMs: number): Promise<FetchedRes
         },
       },
       (res) => {
+        responseStream = res;
         const status = res.statusCode ?? 0;
         const contentType = res.headers["content-type"] ?? null;
         const location = typeof res.headers["location"] === "string" ? res.headers["location"] : null;
         const chunks: Buffer[] = [];
         let total = 0;
-        let rejected = false;
-
-        // Redirects carry no meaningful body; skip buffering it.
-        if (status >= 300 && status < 400 && location) {
-          res.resume();
-          res.on("end", () => {
-            if (rejected) return;
-            resolve({ finalUrl: url, status, contentType, body: Buffer.alloc(0), location });
-          });
-          res.on("error", () => {
-            if (rejected) return;
-            rejected = true;
-            reject(new CheckerFetchError("unreachable", "The response stream failed."));
-          });
-          return;
-        }
+        const isRedirect = status >= 300 && status < 400 && location !== null;
 
         res.on("data", (chunk: Buffer) => {
-          if (rejected) return;
+          if (settled) return;
           total += chunk.length;
           if (total > MAX_RESPONSE_BYTES) {
-            rejected = true;
-            res.destroy();
-            reject(new CheckerFetchError("too-large", "Response exceeded the maximum allowed size."));
+            fail(new CheckerFetchError("too-large", "Response exceeded the maximum allowed size."));
             return;
           }
-          chunks.push(chunk);
+          if (!isRedirect) chunks.push(chunk);
         });
         res.on("end", () => {
-          if (rejected) return;
-          resolve({ finalUrl: url, status, contentType, body: Buffer.concat(chunks), location: null });
+          finish({ finalUrl: url, status, contentType, body: isRedirect ? Buffer.alloc(0) : Buffer.concat(chunks), location });
         });
         res.on("error", () => {
-          if (rejected) return;
-          rejected = true;
-          reject(new CheckerFetchError("unreachable", "The response stream failed."));
+          fail(new CheckerFetchError("unreachable", "The response stream failed."));
         });
       },
     );
 
+    const deadlineTimer = setTimeout(() => {
+      fail(new CheckerFetchError("timeout", "The check exceeded its absolute deadline."));
+    }, Math.max(1, budgetRemainingMs));
+    deadlineTimer.unref?.();
+
     req.on("timeout", () => {
-      req.destroy();
-      reject(new CheckerFetchError("timeout", "The request timed out."));
+      fail(new CheckerFetchError("timeout", "The request timed out."));
     });
     req.on("error", () => {
-      reject(new CheckerFetchError("unreachable", "The request could not be completed."));
+      fail(new CheckerFetchError("unreachable", "The request could not be completed."));
     });
     req.end();
   });
@@ -161,6 +165,11 @@ export async function fetchPublicResource(targetUrl: URL, deadlineAt: number): P
   let redirectCount = 0;
 
   for (;;) {
+    const validatedCurrent = parseCheckerTargetUrl(currentUrl.toString());
+    const literalAddress = currentUrl.hostname.replace(/^\[/, "").replace(/\]$/, "");
+    if (!validatedCurrent.ok || (isIpLiteralHostname(currentUrl.hostname) && isDisallowedAddress(literalAddress))) {
+      throw new ApiError(400, "BLOCKED_DESTINATION", "The destination is not an allowed public web address.");
+    }
     const remaining = deadlineAt - Date.now();
     if (remaining <= 0) {
       throw new ApiError(504, "FETCH_TIMEOUT", "The check exceeded its time budget.");
@@ -168,7 +177,7 @@ export async function fetchPublicResource(targetUrl: URL, deadlineAt: number): P
 
     let response: FetchedResource;
     try {
-      response = await performRequest(currentUrl, remaining);
+      response = await performRequest(currentUrl, deadlineAt);
     } catch (error) {
       if (error instanceof CheckerFetchError) {
         if (error.code === "unsafe-destination") {

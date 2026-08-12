@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { localeCopy } from "./fixtures/copy";
 import { svgFile } from "./fixtures/files";
-import { uploadViaKeyboard } from "./fixtures/actions";
+import { mockGenerationSuccess, uploadViaKeyboard } from "./fixtures/actions";
 
 const copy = localeCopy.en;
 
@@ -9,6 +9,7 @@ test.use({ viewport: { width: 375, height: 667 }, contextOptions: { reducedMotio
 
 test("upload and generation stay usable at a narrow mobile viewport with reduced motion", async ({ page }) => {
   await page.goto(copy.generatorPath);
+  await mockGenerationSuccess(page, { hasDark: true });
 
   const hasHorizontalOverflow = async () =>
     page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
@@ -30,11 +31,7 @@ test("upload and generation stay usable at a narrow mobile viewport with reduced
   const generateButton = page.getByRole("button", { name: copy.editor.generate });
   await expect(generateButton).toBeVisible();
 
-  const downloadPromise = page.waitForEvent("download");
   await generateButton.click();
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe("favforge-nextjs.zip");
-
-  await expect(page.getByText(copy.generation.readyHeading, { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: copy.ready.heading })).toBeVisible();
   expect(await hasHorizontalOverflow()).toBe(false);
 });

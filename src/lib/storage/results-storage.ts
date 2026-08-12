@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { RESULT_TTL_MS } from "@/lib/results/constants";
 import { BlobConfigError, deleteObjects, listObjects, putPrivateObject, signGetUrl } from "@/lib/storage/blob-adapter";
-import type { GeneratedFile } from "@/lib/export-profiles/nextjs";
+import type { GeneratedFile } from "@/lib/export-profiles/types";
 import type { GeneratedAssetRef, OutputSettings, StoredGenerationResult } from "@/types/favicon";
 
 /** Server-only module: uploads a rendered favicon package to private Blob storage and signs GET URLs for it. */
@@ -33,7 +33,7 @@ function assertOwnedRelativePath(relativePath: string): void {
   }
 }
 
-export type ResultMeta = { hasRegularSvg: boolean; hasDark: boolean; output: OutputSettings };
+export type ResultMeta = { hasDark: boolean; output: OutputSettings };
 
 /**
  * Uploads every generated file plus the pre-built ZIP under one unguessable job prefix, then
@@ -67,7 +67,7 @@ export async function storeGeneratedResult(files: GeneratedFile[], zipBuffer: Bu
     uploadedPathnames.push(zipPathname);
     const zipUrl = await signGetUrl(zipPathname, expiresAt);
 
-    return { assets, zipUrl, expiresAt, hasRegularSvg: meta.hasRegularSvg, hasDark: meta.hasDark, output: meta.output };
+    return { assets, zipUrl, expiresAt, hasDark: meta.hasDark, output: meta.output };
   } catch (error) {
     await bestEffortRollback(uploadedPathnames);
     if (error instanceof BlobConfigError) throw new StorageConfigError("Object storage is not configured.");

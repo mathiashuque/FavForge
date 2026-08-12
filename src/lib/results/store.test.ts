@@ -19,7 +19,6 @@ describe("results/store without a browser storage environment", () => {
         assets: [{ path: "favicon.ico", url: "https://blob.example.com/favicon.ico" }],
         zipUrl: "https://blob.example.com/zip",
         expiresAt: Date.now() + 1000,
-        hasRegularSvg: false,
         hasDark: false,
         output: { basePath: "/", version: "", skipMetadataInjection: false },
       }),

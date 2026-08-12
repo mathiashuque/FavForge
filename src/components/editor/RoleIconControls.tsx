@@ -18,9 +18,9 @@ export type RoleHandlers = {
 };
 
 /** A restrained, opacity-only entrance for validation and status text — no positional motion to gate behind reduced-motion. */
-export function InlineAlert({ children, className }: { children: ReactNode; className?: string }) {
+export function InlineAlert({ children, className, id }: { children: ReactNode; className?: string; id?: string }) {
   return (
-    <motion.p role="alert" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }} className={`font-medium text-red-700 ${className ?? ""}`}>
+    <motion.p id={id} role="alert" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }} className={`font-medium text-red-700 ${className ?? ""}`}>
       {children}
     </motion.p>
   );

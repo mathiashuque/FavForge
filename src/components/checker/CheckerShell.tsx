@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion, MotionConfig } from "motion/react";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { CheckerResult } from "@/components/checker/CheckerResult";
 import { checkSite, type CheckResult } from "@/lib/api/check-client";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
@@ -69,55 +69,123 @@ export function CheckerShell({ dictionary }: CheckerShellProps) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="max-w-2xl">
-        {state.status !== "success" && (
-          <form onSubmit={handleSubmit} noValidate className="space-y-2" aria-describedby="checker-url-help">
-            <label htmlFor="checker-url" className="block text-sm font-medium text-zinc-800">
-              {checker.form.urlLabel}
-            </label>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <input
-                ref={inputRef}
-                id="checker-url"
-                name="url"
-                type="text"
-                inputMode="url"
-                autoComplete="url"
-                placeholder={checker.form.urlPlaceholder}
-                value={url}
-                onChange={(event) => setUrl(event.target.value)}
-                className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-zinc-900"
-              />
-              <button
-                type="submit"
-                aria-busy={pending}
-                disabled={pending}
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-md bg-zinc-950 px-4 py-2 text-sm font-semibold text-white shadow-sm outline-none transition-colors hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
-              >
-                {pending && <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" aria-hidden="true" />}
-                {pending ? checker.form.submitting : checker.form.submit}
-              </button>
-            </div>
-            <p id="checker-url-help" className="text-xs text-zinc-500">
-              {checker.form.urlHelp}
-            </p>
-            <div aria-live="polite" className="sr-only">
-              {pending && checker.pendingAnnouncement}
-            </div>
-            {state.status === "error" && (
-              <p role="alert" className="text-sm font-medium text-red-700">
-                {state.message}
-              </p>
-            )}
-          </form>
-        )}
-
-        {state.status === "success" && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }} className="motion-reduce:transition-none">
+      <AnimatePresence mode="wait" initial={false}>
+        {state.status === "success" ? (
+          <motion.div
+            key="result"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="motion-reduce:transition-none"
+          >
             <CheckerResult report={state.report} dictionary={checker} onCheckAnother={handleCheckAnother} />
           </motion.div>
+        ) : (
+          <motion.div
+            key="form"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }}
+            className="motion-reduce:transition-none max-w-xl"
+          >
+            <form
+              onSubmit={handleSubmit}
+              noValidate
+              aria-describedby="checker-url-help"
+              className="rounded-2xl border border-zinc-200/80 bg-white/70 p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:p-6"
+            >
+              <label htmlFor="checker-url" className="block text-sm font-medium text-zinc-800">
+                {checker.form.urlLabel}
+              </label>
+              <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                <div className="relative min-w-0 flex-1">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 font-mono text-[10px] font-semibold tracking-wide text-zinc-400 uppercase"
+                  >
+                    URL
+                  </span>
+                  <input
+                    ref={inputRef}
+                    id="checker-url"
+                    name="url"
+                    type="text"
+                    inputMode="url"
+                    autoComplete="url"
+                    placeholder={checker.form.urlPlaceholder}
+                    value={url}
+                    onChange={(event) => setUrl(event.target.value)}
+                    className="w-full rounded-md border border-zinc-300 bg-white py-2 pr-3 pl-11 text-sm text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-zinc-900"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  aria-busy={pending}
+                  disabled={pending}
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-md bg-zinc-950 px-4 py-2 text-sm font-semibold text-white shadow-sm outline-none transition-colors hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  <AnimatePresence initial={false}>
+                    {pending && (
+                      <motion.span
+                        key="spinner"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.15 }}
+                        className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </AnimatePresence>
+                  {pending ? checker.form.submitting : checker.form.submit}
+                </button>
+              </div>
+              <p id="checker-url-help" className="mt-2 text-xs text-zinc-500">
+                {checker.form.urlHelp}
+              </p>
+              <div aria-live="polite" className="sr-only">
+                {pending && checker.pendingAnnouncement}
+              </div>
+              <AnimatePresence initial={false}>
+                {pending && (
+                  <motion.div
+                    key="scan"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.15 }}
+                    aria-hidden="true"
+                    className="relative mt-4 h-1 overflow-hidden rounded-full bg-zinc-100 motion-reduce:hidden"
+                  >
+                    <motion.div
+                      className="absolute inset-y-0 w-1/3 rounded-full bg-orange-500"
+                      animate={{ left: ["-33%", "100%"] }}
+                      transition={{ duration: 1.1, repeat: Infinity, ease: "easeInOut" }}
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+              <AnimatePresence initial={false}>
+                {state.status === "error" && (
+                  <motion.p
+                    key="error"
+                    role="alert"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.15 }}
+                    className="mt-3 text-sm font-medium text-red-700 motion-reduce:transition-none"
+                  >
+                    {state.message}
+                  </motion.p>
+                )}
+              </AnimatePresence>
+            </form>
+          </motion.div>
         )}
-      </div>
+      </AnimatePresence>
     </MotionConfig>
   );
 }

@@ -51,5 +51,21 @@ describe("runFaviconCheck", () => {
     expect(report.findings.some((f) => f.id === "apple-missing")).toBe(true);
     expect(report.findings.some((f) => f.id === "manifest-missing")).toBe(true);
     expect(report.summary.status).not.toBe("perfect");
+    expect(report.previews.browser?.dataUrl).toMatch(/^data:image\/png;base64,/);
+  });
+
+  it("uses base href, rel/size tokens, and a later valid candidate", async () => {
+    fetchMock.mockImplementation(async (url: URL) => {
+      if (url.pathname === "/") return textResponse(url.toString(), '<base href="/icons/"><link rel="alternate icon" href="bad.png" sizes="48x48 96x96"><link rel="icon" href="good.png" sizes="96x96 any">');
+      if (url.pathname === "/icons/bad.png") return textResponse(url.toString(), "not an image", "image/png");
+      if (url.pathname === "/icons/good.png") {
+        const { makePng } = await import("@/lib/image/test-fixtures");
+        return { finalUrl: url, status: 200, contentType: "image/png", body: await makePng(96, 96), location: null };
+      }
+      throw new ApiError(502, "UNREACHABLE_TARGET", "not found");
+    });
+    const report = await runFaviconCheck("https://example.com");
+    expect(report.findings.some((finding) => finding.id === "png96-ok")).toBe(true);
+    expect(fetchMock).toHaveBeenCalledWith(expect.objectContaining({ pathname: "/icons/good.png" }), expect.any(Number));
   });
 });

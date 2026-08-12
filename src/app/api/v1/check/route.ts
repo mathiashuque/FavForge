@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ApiError, apiErrorResponse } from "@/lib/api/response";
 import { runFaviconCheck } from "@/lib/checker/check";
 import type { CheckReport } from "@/lib/checker/report";
+import { emitMetric } from "@/lib/observability/metrics";
 
 export const runtime = "nodejs";
 
@@ -9,6 +10,7 @@ export const runtime = "nodejs";
 const EARLY_REJECT_BYTES = 8 * 1024;
 
 export async function POST(request: NextRequest) {
+  const startedAt = Date.now();
   try {
     const contentType = request.headers.get("content-type") ?? "";
     if (!contentType.toLowerCase().includes("application/json")) {
@@ -32,9 +34,20 @@ export async function POST(request: NextRequest) {
     }
 
     const report: CheckReport = await runFaviconCheck((body as { url: string }).url);
+    emitMetric("checker.completed", {
+      durationMs: Date.now() - startedAt,
+      status: report.summary.status,
+      passCount: report.summary.passCount,
+      warningCount: report.summary.warningCount,
+      failCount: report.summary.failCount,
+    });
     return NextResponse.json(report, { status: 200 });
   } catch (error) {
-    if (error instanceof ApiError) return apiErrorResponse(error);
+    if (error instanceof ApiError) {
+      emitMetric("checker.failed", { durationMs: Date.now() - startedAt, code: error.code, httpStatus: error.status });
+      return apiErrorResponse(error);
+    }
+    emitMetric("checker.failed", { durationMs: Date.now() - startedAt, code: "INTERNAL_ERROR", httpStatus: 500 });
     return apiErrorResponse(new ApiError(500, "INTERNAL_ERROR", "Unexpected error while checking the site."));
   }
 }

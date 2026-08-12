@@ -23,7 +23,6 @@ function validResult(overrides: Partial<StoredGenerationResult> = {}): StoredGen
     assets: [{ path: "favicon.ico", url: "https://blob.example.com/results/abc/favicon.ico" }],
     zipUrl: "https://blob.example.com/results/abc/favforge-favicon-package.zip",
     expiresAt: Date.now() + 60 * 60 * 1000,
-    hasRegularSvg: false,
     hasDark: false,
     output: { basePath: "/", version: "", skipMetadataInjection: false },
     ...overrides,

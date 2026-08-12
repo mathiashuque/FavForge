@@ -1,6 +1,6 @@
-import { ACCEPTED_IMAGE_TYPES, MAX_UPLOAD_BYTES } from "./limits";
+import { ACCEPTED_IMAGE_TYPES, MAX_TOTAL_UPLOAD_BYTES, MAX_UPLOAD_BYTES } from "./limits";
 
-export { ACCEPTED_IMAGE_TYPES, MAX_UPLOAD_BYTES };
+export { ACCEPTED_IMAGE_TYPES, MAX_TOTAL_UPLOAD_BYTES, MAX_UPLOAD_BYTES };
 
 export type ImageValidationResult =
   | { status: "accepted" }
@@ -15,4 +15,8 @@ export function validateImageFile(file: File): ImageValidationResult {
   if (!isAcceptedImage(file)) return { status: "unsupported-type" };
   if (file.size > MAX_UPLOAD_BYTES) return { status: "too-large" };
   return { status: "accepted" };
+}
+
+export function exceedsTotalUploadBudget(files: readonly File[]): boolean {
+  return files.reduce((total, file) => total + file.size, 0) > MAX_TOTAL_UPLOAD_BYTES;
 }

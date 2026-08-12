@@ -3,7 +3,7 @@ import { buildAiInstallationPrompt } from "./ai-install-prompt";
 import type { StoredGenerationResult } from "@/types/favicon";
 
 function baseResult(overrides: Partial<StoredGenerationResult> = {}): StoredGenerationResult {
-  return { assets: [{ path: "favicon.ico", url: "https://blob.example.com/results/job/favicon.ico" }, { path: "favicon-96x96.png", url: "https://blob.example.com/results/job/favicon-96x96.png" }, { path: "apple-touch-icon.png", url: "https://blob.example.com/results/job/apple-touch-icon.png" }, { path: "web-app-manifest/icon-192.png", url: "https://blob.example.com/results/job/web-app-manifest/icon-192.png" }, { path: "site.webmanifest", url: "https://blob.example.com/results/job/site.webmanifest" }], zipUrl: "https://blob.example.com/results/job/favforge-favicon-package.zip", expiresAt: Date.parse("2026-08-11T13:00:00.000Z"), hasRegularSvg: false, hasDark: false, output: { basePath: "/", version: "", skipMetadataInjection: false }, ...overrides };
+  return { assets: [{ path: "favicon.ico", url: "https://blob.example.com/results/job/favicon.ico" }, { path: "favicon-96x96.png", url: "https://blob.example.com/results/job/favicon-96x96.png" }, { path: "apple-touch-icon.png", url: "https://blob.example.com/results/job/apple-touch-icon.png" }, { path: "web-app-manifest/icon-192.png", url: "https://blob.example.com/results/job/web-app-manifest/icon-192.png" }, { path: "site.webmanifest", url: "https://blob.example.com/results/job/site.webmanifest" }], zipUrl: "https://blob.example.com/results/job/favforge-favicon-package.zip", expiresAt: Date.parse("2026-08-11T13:00:00.000Z"), hasDark: false, output: { basePath: "/", version: "", skipMetadataInjection: false }, ...overrides };
 }
 
 describe("buildAiInstallationPrompt", () => {
@@ -20,10 +20,11 @@ describe("buildAiInstallationPrompt", () => {
     expect(prompt).not.toContain("node-cli");
   });
 
-  it("includes optional SVG and dark assets only when present, and preserves output-aware markup", () => {
-    const result = baseResult({ hasRegularSvg: true, hasDark: true, output: { basePath: "/brand/", version: "42", skipMetadataInjection: false }, assets: [...baseResult().assets, { path: "favicon.svg", url: "https://blob.example.com/results/job/favicon.svg" }, { path: "favicon-dark.png", url: "https://blob.example.com/results/job/favicon-dark.png" }, { path: "favicon-dark.svg", url: "https://blob.example.com/results/job/favicon-dark.svg" }] });
+  it("includes the optional dark raster asset and preserves output-aware markup", () => {
+    const result = baseResult({ hasDark: true, output: { basePath: "/brand/", version: "42", skipMetadataInjection: false }, assets: [...baseResult().assets, { path: "favicon-dark.png", url: "https://blob.example.com/results/job/favicon-dark.png" }] });
     const prompt = buildAiInstallationPrompt({ locale: "en", result });
-    expect(prompt).toContain("favicon-dark.svg");
+    expect(prompt).toContain("favicon-dark.png");
+    expect(prompt).not.toContain("favicon.svg");
     expect(prompt).toContain('/brand/favicon.ico?v=42');
   });
 

@@ -1,11 +1,12 @@
 import { test, expect } from "@playwright/test";
 import { localeCopy } from "./fixtures/copy";
 import { svgFile } from "./fixtures/files";
-import { uploadViaKeyboard } from "./fixtures/actions";
+import { GENERATE_ENDPOINT, mockGenerationSuccess, uploadViaKeyboard } from "./fixtures/actions";
 
 for (const copy of Object.values(localeCopy)) {
   test(`${copy.locale}: favicon path, version, and skip-metadata controls appear before Generate and accept valid input`, async ({ page }) => {
     await page.goto(copy.generatorPath);
+    await mockGenerationSuccess(page, { output: { basePath: "/my-favicon/", version: "3", skipMetadataInjection: true } });
     await uploadViaKeyboard(page, svgFile(), copy.locale);
 
     const basePathInput = page.getByLabel(copy.editor.output.basePath);
@@ -33,13 +34,14 @@ for (const copy of Object.values(localeCopy)) {
     await expect(versionInput).toHaveValue("3");
     await expect(skipMetadataCheckbox).toBeChecked();
 
-    const downloadPromise = page.waitForEvent("download");
     await generateButton.click();
-    const download = await downloadPromise;
-    expect(download.suggestedFilename()).toBe("favforge-nextjs.zip");
+    await expect(page).toHaveURL(/result=/);
+    await expect(page.getByRole("heading", { name: copy.ready.heading })).toBeVisible();
   });
 
   test(`${copy.locale}: an invalid favicon path or version shows a localized validation message`, async ({ page }) => {
+    let generationRequests = 0;
+    await page.route(GENERATE_ENDPOINT, (route) => { generationRequests += 1; return route.abort(); });
     await page.goto(copy.generatorPath);
     await uploadViaKeyboard(page, svgFile(), copy.locale);
 
@@ -54,5 +56,7 @@ for (const copy of Object.values(localeCopy)) {
 
     await versionInput.fill("bad version!");
     await expect(page.getByRole("alert").filter({ hasText: copy.editor.output.versionInvalid })).toBeVisible();
+    await expect(page.getByRole("button", { name: copy.editor.generate })).toBeDisabled();
+    expect(generationRequests).toBe(0);
   });
 }

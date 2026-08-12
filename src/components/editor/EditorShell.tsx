@@ -8,7 +8,15 @@ import { PreviewGrid } from "@/components/previews/PreviewGrid";
 import { ImageDropzone } from "@/components/upload/ImageDropzone";
 import { Reveal } from "@/components/motion/Reveal";
 import { InlineAlert, ScalePaddingControls, type RoleState } from "@/components/editor/RoleIconControls";
-import { validateImageFile } from "@/lib/image/file-validation";
+import { exceedsTotalUploadBudget, validateImageFile } from "@/lib/image/file-validation";
+import {
+  appNameSchema,
+  basePathSchema,
+  faviconRequestSettingsSchema,
+  manifestNameSchema,
+  manifestShortNameSchema,
+  versionSchema,
+} from "@/lib/image/settings";
 import { generateFavicons, type GenerateResult } from "@/lib/api/generate-client";
 import { saveResult } from "@/lib/results/store";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
@@ -22,12 +30,6 @@ type GenerationState =
   | { status: "idle" }
   | { status: "pending" }
   | { status: "error"; message: string };
-
-const MAX_NAME_LENGTH = 60;
-const MAX_SHORT_NAME_LENGTH = 30;
-const BASE_PATH_PATTERN = /^\/\S*$/;
-const VERSION_PATTERN = /^[A-Za-z0-9._-]*$/;
-
 
 function describeGenerationError(result: Exclude<GenerateResult, { status: "success" } | { status: "aborted" }>, dictionary: Dictionary["generation"]) {
   if (result.status === "api-error") {
@@ -151,12 +153,7 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
   async function handleGenerate() {
     if (!selectedImage || generation.status === "pending") return;
 
-    setGeneration({ status: "pending" });
-
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-
-    const settings: FaviconGenerationSettings = {
+    const settingsResult = faviconRequestSettingsSchema.safeParse({
       regular: regularSettings,
       dark: dark.mode === "dedicated" ? { mode: "dedicated", settings: dark.settings } : { mode: "inherit" },
       apple: {
@@ -171,7 +168,39 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
         themeColor: manifestThemeColor,
       },
       output: { basePath, version, skipMetadataInjection },
-    };
+    });
+
+    if (!settingsResult.success) {
+      setGeneration({ status: "error", message: dictionary.generation.errors.INVALID_SETTINGS });
+      const invalidFields: Array<[string, boolean]> = [
+        ["apple-app-name", appNameInvalid],
+        ["manifest-name", manifestNameInvalid],
+        ["manifest-short-name", manifestShortNameInvalid],
+        ["output-base-path", basePathInvalid],
+        ["output-version", versionInvalid],
+      ];
+      const firstInvalidId = invalidFields.find(([, invalid]) => invalid)?.[0];
+      if (firstInvalidId) document.getElementById(firstInvalidId)?.focus();
+      return;
+    }
+
+    const sourceFiles = [
+      selectedImage.file,
+      ...(dark.mode === "dedicated" ? [dark.file] : []),
+      ...(appleIcon.mode === "dedicated" ? [appleIcon.file] : []),
+      ...(manifestIcon.mode === "dedicated" ? [manifestIcon.file] : []),
+    ];
+    if (exceedsTotalUploadBudget(sourceFiles)) {
+      setGeneration({ status: "error", message: dictionary.generation.errors.FILE_TOO_LARGE });
+      return;
+    }
+
+    setGeneration({ status: "pending" });
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    const settings: FaviconGenerationSettings = settingsResult.data;
 
     const result = await generateFavicons(
       {
@@ -217,11 +246,11 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
   const appleVariant = appleIcon.mode === "dedicated" ? { imageUrl: appleIcon.url, settings: appleIcon.settings } : regularVariant;
   const manifestVariant = manifestIcon.mode === "dedicated" ? { imageUrl: manifestIcon.url, settings: manifestIcon.settings } : regularVariant;
 
-  const appNameTooLong = appName.length > MAX_NAME_LENGTH;
-  const manifestNameInvalid = manifestName.trim().length === 0;
-  const manifestShortNameTooLong = manifestShortName.length > MAX_SHORT_NAME_LENGTH;
-  const basePathInvalid = !BASE_PATH_PATTERN.test(basePath) || basePath.includes("://");
-  const versionInvalid = !VERSION_PATTERN.test(version);
+  const appNameInvalid = !appNameSchema.safeParse(appName).success;
+  const manifestNameInvalid = !manifestNameSchema.safeParse(manifestName).success;
+  const manifestShortNameInvalid = !manifestShortNameSchema.safeParse(manifestShortName).success;
+  const basePathInvalid = !basePathSchema.safeParse(basePath).success;
+  const versionInvalid = !versionSchema.safeParse(version).success;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -299,11 +328,13 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
               id="output-base-path"
               type="text"
               value={basePath}
+              aria-invalid={basePathInvalid}
+              aria-describedby={basePathInvalid ? "output-base-path-help output-base-path-error" : "output-base-path-help"}
               onChange={(event) => { invalidateGeneration(); setBasePath(event.target.value); }}
               className="mt-2 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-zinc-900"
             />
-            <p className="mt-1.5 text-xs text-zinc-500">{dictionary.editor.output.basePathHelp}</p>
-            {basePathInvalid && <InlineAlert className="mt-1.5 text-xs">{dictionary.editor.output.basePathInvalid}</InlineAlert>}
+            <p id="output-base-path-help" className="mt-1.5 text-xs text-zinc-500">{dictionary.editor.output.basePathHelp}</p>
+            {basePathInvalid && <InlineAlert id="output-base-path-error" className="mt-1.5 text-xs">{dictionary.editor.output.basePathInvalid}</InlineAlert>}
           </div>
 
           <div>
@@ -312,11 +343,13 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
               id="output-version"
               type="text"
               value={version}
+              aria-invalid={versionInvalid}
+              aria-describedby={versionInvalid ? "output-version-help output-version-error" : "output-version-help"}
               onChange={(event) => { invalidateGeneration(); setVersion(event.target.value); }}
               className="mt-2 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-zinc-900"
             />
-            <p className="mt-1.5 text-xs text-zinc-500">{dictionary.editor.output.versionHelp}</p>
-            {versionInvalid && <InlineAlert className="mt-1.5 text-xs">{dictionary.editor.output.versionInvalid}</InlineAlert>}
+            <p id="output-version-help" className="mt-1.5 text-xs text-zinc-500">{dictionary.editor.output.versionHelp}</p>
+            {versionInvalid && <InlineAlert id="output-version-error" className="mt-1.5 text-xs">{dictionary.editor.output.versionInvalid}</InlineAlert>}
           </div>
 
           <div>
@@ -331,7 +364,7 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
         <div className="mt-8 border-t border-zinc-200 pt-8 text-center">
           <button
             type="button"
-            aria-disabled={isGenerating}
+            aria-disabled={isGenerating || appNameInvalid || manifestNameInvalid || manifestShortNameInvalid || basePathInvalid || versionInvalid}
             aria-busy={isGenerating}
             onClick={() => {
               if (!isGenerating) handleGenerate();
@@ -386,7 +419,7 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
             onRevert: appleHandlers.onRevert,
             onSettingsChange: appleHandlers.onSettingsChange,
             onAppNameChange: (value) => { invalidateGeneration(); setAppName(value); },
-            appNameTooLong,
+            appNameTooLong: appNameInvalid,
           }}
           manifest={{
             ...manifestVariant,
@@ -407,7 +440,7 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
             onBackgroundColorChange: (value) => { invalidateGeneration(); setManifestBackgroundColor(value); },
             onThemeColorChange: (value) => { invalidateGeneration(); setManifestThemeColor(value); },
             nameInvalid: manifestNameInvalid,
-            shortNameTooLong: manifestShortNameTooLong,
+            shortNameTooLong: manifestShortNameInvalid,
           }}
           dictionary={dictionary.previews}
         />

@@ -1,21 +1,19 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { ApiError, apiErrorResponse } from "@/lib/api/response";
-import { MAX_UPLOAD_BYTES, MAX_ZIP_BYTES } from "@/lib/image/limits";
+import { MAX_MULTIPART_REQUEST_BYTES, MAX_TOTAL_UPLOAD_BYTES, MAX_UPLOAD_BYTES, MAX_ZIP_BYTES } from "@/lib/image/limits";
 import { parseFaviconRequestSettings } from "@/lib/image/settings";
 import { inspectSourceImage, type SourceFormat } from "@/lib/image/inspect";
-import { generateStaticWebProfile } from "@/lib/export-profiles/static-web";
-import { getExportProfile } from "@/lib/export-profiles/profiles";
-import type { RoleSource } from "@/lib/export-profiles/nextjs";
+import { generateUniversalPackage } from "@/lib/export-profiles/static-web";
+import type { RoleSource } from "@/lib/export-profiles/types";
 import { buildZip } from "@/lib/archive/zip";
 import { storeGeneratedResult, StorageConfigError, StorageUploadError } from "@/lib/storage/results-storage";
 import type { VariantSelection } from "@/types/favicon";
+import { emitMetric } from "@/lib/observability/metrics";
 
 export const runtime = "nodejs";
 
-// Multipart framing overhead is bounded; up to four image fields may be present, so budget generously
-// while still rejecting requests clearly over any plausible legitimate size early.
-const EARLY_REJECT_BYTES = 4 * MAX_UPLOAD_BYTES + 2 * 1024 * 1024;
+const IMAGE_FIELD_NAMES = ["image", "darkImage", "appleImage", "manifestImage"] as const;
 
 function getSingleField(formData: FormData, name: string): FormDataEntryValue {
   const values = formData.getAll(name);
@@ -89,6 +87,9 @@ async function resolveOptionalSource(formData: FormData, fieldName: string, sele
 }
 
 export async function POST(request: NextRequest) {
+  const startedAt = Date.now();
+  let sourceCount = 0;
+  let sourceBytes = 0;
   try {
     const contentType = request.headers.get("content-type") ?? "";
     if (!contentType.toLowerCase().startsWith("multipart/form-data")) {
@@ -96,7 +97,7 @@ export async function POST(request: NextRequest) {
     }
 
     const declaredLength = Number(request.headers.get("content-length") ?? 0);
-    if (declaredLength > EARLY_REJECT_BYTES) {
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_MULTIPART_REQUEST_BYTES) {
       throw new ApiError(413, "FILE_TOO_LARGE", "The uploaded files exceed the supported request size.");
     }
 
@@ -105,6 +106,14 @@ export async function POST(request: NextRequest) {
       formData = await request.formData();
     } catch {
       throw new ApiError(400, "MALFORMED_MULTIPART", "The multipart request body could not be parsed.");
+    }
+
+    const aggregateBytes = IMAGE_FIELD_NAMES.flatMap((name) => formData.getAll(name))
+      .reduce((total, value) => total + (value instanceof File ? value.size : 0), 0);
+    sourceBytes = aggregateBytes;
+    sourceCount = IMAGE_FIELD_NAMES.flatMap((name) => formData.getAll(name)).filter((value) => value instanceof File).length;
+    if (aggregateBytes > MAX_TOTAL_UPLOAD_BYTES) {
+      throw new ApiError(413, "FILE_TOO_LARGE", "The uploaded files exceed the 4 MB total limit.");
     }
 
     const imageField = getSingleField(formData, "image");
@@ -130,7 +139,7 @@ export async function POST(request: NextRequest) {
     const apple = await resolveInheritingSource(formData, "appleImage", settings.apple.icon, regular);
     const manifestIcon = await resolveInheritingSource(formData, "manifestImage", settings.manifest.icon, regular);
 
-    const files = await generateStaticWebProfile(getExportProfile("static"), {
+    const files = await generateUniversalPackage({
       regular,
       dark,
       apple: { ...apple, appName: settings.apple.appName },
@@ -153,7 +162,6 @@ export async function POST(request: NextRequest) {
     let result;
     try {
       result = await storeGeneratedResult(files, zipBuffer, {
-        hasRegularSvg: regular.sourceFormat === "svg",
         hasDark: dark !== undefined,
         output: settings.output,
       });
@@ -167,9 +175,21 @@ export async function POST(request: NextRequest) {
       throw error;
     }
 
+    emitMetric("generation.completed", {
+      durationMs: Date.now() - startedAt,
+      sourceCount,
+      sourceBytes,
+      outputFiles: files.length,
+      zipBytes: zipBuffer.length,
+      hasDark: dark !== undefined,
+    });
     return NextResponse.json({ result }, { status: 200 });
   } catch (error) {
-    if (error instanceof ApiError) return apiErrorResponse(error);
+    if (error instanceof ApiError) {
+      emitMetric("generation.failed", { durationMs: Date.now() - startedAt, sourceCount, sourceBytes, code: error.code, httpStatus: error.status });
+      return apiErrorResponse(error);
+    }
+    emitMetric("generation.failed", { durationMs: Date.now() - startedAt, sourceCount, sourceBytes, code: "INTERNAL_ERROR", httpStatus: 500 });
     return apiErrorResponse(new ApiError(500, "INTERNAL_ERROR", "Unexpected error while generating the favicon package."));
   }
 }

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { NextRequest } from "next/server";
 import { makeJpeg, makePng, makeSvg, makeUnsafeSvg } from "@/lib/image/test-fixtures";
 import type { FaviconGenerationSettings } from "@/types/favicon";
-import type { GeneratedFile } from "@/lib/export-profiles/nextjs";
+import type { GeneratedFile } from "@/lib/export-profiles/types";
 
 // The generation route delegates storage to `results-storage.ts`, which needs live Vercel Blob
 // credentials. Mock that exact boundary so this suite exercises validation/rendering/response
@@ -11,11 +11,10 @@ vi.mock("@/lib/storage/results-storage", async () => {
   const actual = await vi.importActual<typeof import("@/lib/storage/results-storage")>("@/lib/storage/results-storage");
   return {
     ...actual,
-    storeGeneratedResult: vi.fn(async (files: GeneratedFile[], _zip: Buffer, meta: { hasRegularSvg: boolean; hasDark: boolean; output: unknown }) => ({
+    storeGeneratedResult: vi.fn(async (files: GeneratedFile[], _zip: Buffer, meta: { hasDark: boolean; output: unknown }) => ({
       assets: files.map((file) => ({ path: file.path, url: `https://blob.example.com/results/mock/${file.path}` })),
       zipUrl: "https://blob.example.com/results/mock/favforge-favicon-package.zip",
       expiresAt: Date.now() + 60 * 60 * 1000,
-      hasRegularSvg: meta.hasRegularSvg,
       hasDark: meta.hasDark,
       output: meta.output,
     })),
@@ -44,7 +43,6 @@ async function validForm(overrides: Partial<FaviconGenerationSettings> = {}): Pr
   const form = new FormData();
   form.append("image", new File([new Uint8Array(png)], "logo.png", { type: "image/png" }));
   form.append("settings", JSON.stringify({ ...baseSettings, ...overrides }));
-  form.append("profile", "nextjs");
   return form;
 }
 
@@ -70,7 +68,6 @@ describe("POST /api/v1/generate", () => {
     }
     expect(body.result.zipUrl.startsWith("https://")).toBe(true);
     expect(typeof body.result.expiresAt).toBe("number");
-    expect(body.result.hasRegularSvg).toBe(false);
     expect(body.result.hasDark).toBe(false);
   });
 
@@ -79,7 +76,6 @@ describe("POST /api/v1/generate", () => {
     const form = new FormData();
     form.append("image", new File([new Uint8Array(svg)], "logo.svg", { type: "image/svg+xml" }));
     form.append("settings", JSON.stringify(baseSettings));
-    form.append("profile", "nextjs");
 
     const response = await POST(buildRequest(form));
     expect(response.status).toBe(200);
@@ -105,7 +101,6 @@ describe("POST /api/v1/generate", () => {
         output: { basePath: "/", version: "", skipMetadataInjection: false },
       } satisfies FaviconGenerationSettings),
     );
-    form.append("profile", "nextjs");
 
     const response = await POST(buildRequest(form));
     expect(response.status).toBe(200);
@@ -143,7 +138,6 @@ describe("POST /api/v1/generate", () => {
   it("rejects a missing settings field with 400", async () => {
     const form = new FormData();
     form.append("image", new File([], "logo.png", { type: "image/png" }));
-    form.append("profile", "nextjs");
     const response = await POST(buildRequest(form));
     expect(response.status).toBe(400);
     expect((await readErrorBody(response)).error.code).toBe("MISSING_FIELD");
@@ -191,21 +185,23 @@ describe("POST /api/v1/generate", () => {
     expect(response.status).toBe(200);
   });
 
-  it("ignores an obsolete client profile field and keeps the universal package contract", async () => {
-    const form = await validForm();
-    form.set("profile", "figma");
-    const response = await POST(buildRequest(form));
-    expect(response.status).toBe(200);
-    const body = await response.json();
-    expect(body.result.zipUrl).toContain("favforge-favicon-package.zip");
-  });
-
   it("rejects an oversized image with 413", async () => {
     const big = new Uint8Array(4 * 1024 * 1024 + 1);
     const form = new FormData();
     form.append("image", new File([big], "logo.png", { type: "image/png" }));
     form.append("settings", JSON.stringify(baseSettings));
-    form.append("profile", "nextjs");
+
+    const response = await POST(buildRequest(form));
+    expect(response.status).toBe(413);
+    expect((await readErrorBody(response)).error.code).toBe("FILE_TOO_LARGE");
+  });
+
+  it("rejects multiple individually valid files that exceed the aggregate 4 MB budget", async () => {
+    const each = new Uint8Array(2 * 1024 * 1024 + 1);
+    const form = new FormData();
+    form.append("image", new File([each], "logo.png", { type: "image/png" }));
+    form.append("darkImage", new File([each], "dark.png", { type: "image/png" }));
+    form.append("settings", JSON.stringify({ ...baseSettings, dark: { mode: "dedicated", settings: regularSettings } }));
 
     const response = await POST(buildRequest(form));
     expect(response.status).toBe(413);
@@ -217,7 +213,6 @@ describe("POST /api/v1/generate", () => {
     const form = new FormData();
     form.append("image", new File([new Uint8Array(jpeg)], "logo.png", { type: "image/png" }));
     form.append("settings", JSON.stringify(baseSettings));
-    form.append("profile", "nextjs");
 
     const response = await POST(buildRequest(form));
     expect(response.status).toBe(415);
@@ -229,7 +224,6 @@ describe("POST /api/v1/generate", () => {
     const form = new FormData();
     form.append("image", new File([new Uint8Array(svg)], "logo.svg", { type: "image/svg+xml" }));
     form.append("settings", JSON.stringify(baseSettings));
-    form.append("profile", "nextjs");
 
     const response = await POST(buildRequest(form));
     expect(response.status).toBe(422);
@@ -242,7 +236,6 @@ describe("POST /api/v1/generate", () => {
       const form = new FormData();
       form.append("image", new File([new Uint8Array(png)], "logo.png", { type: "image/png" }));
       form.append("settings", JSON.stringify(baseSettings));
-      form.append("profile", "nextjs");
       return form;
     };
 

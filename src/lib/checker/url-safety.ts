@@ -14,7 +14,8 @@ export type UrlRejectionReason =
   | "unsupported-scheme"
   | "has-credentials"
   | "has-fragment-only-input"
-  | "missing-hostname";
+  | "missing-hostname"
+  | "unsupported-port";
 
 export type UrlValidationResult = { ok: true; url: URL } | { ok: false; reason: UrlRejectionReason };
 
@@ -43,6 +44,10 @@ export function parseCheckerTargetUrl(rawInput: string): UrlValidationResult {
   }
   if (url.hostname.trim() === "") {
     return { ok: false, reason: "missing-hostname" };
+  }
+  const effectivePort = url.port || (url.protocol === "https:" ? "443" : "80");
+  if (effectivePort !== "80" && effectivePort !== "443") {
+    return { ok: false, reason: "unsupported-port" };
   }
 
   url.hash = "";

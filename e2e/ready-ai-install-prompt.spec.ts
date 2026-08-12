@@ -19,7 +19,6 @@ const MOCK_RESULT = {
   ],
   zipUrl: "https://blob.example.vercel-storage.com/results/mock-job/favforge-favicon-package.zip?token=mock-zip",
   expiresAt: Date.now() + 60 * 60 * 1000,
-  hasRegularSvg: true,
   hasDark: false,
   output: { basePath: "/", version: "", skipMetadataInjection: false },
 };
@@ -44,6 +43,8 @@ test("ready workspace copies an AI installation prompt containing only the curre
   await aiPromptButton.click();
   await expect(page.getByText(copy.ready.aiPromptCopied)).toBeVisible();
 
+  const aiClipboardText = browserName === "chromium" ? await page.evaluate(() => navigator.clipboard.readText()) : "";
+
   await expect(page.getByRole("heading", { name: copy.ready.manualHeading })).toBeVisible();
   await expect(page.getByRole("tablist")).toHaveCount(0);
 
@@ -54,14 +55,13 @@ test("ready workspace copies an AI installation prompt containing only the curre
   await expect(page.getByText(copy.ready.markupCopied)).toBeVisible();
 
   if (browserName === "chromium") {
-    const clipboardText = await page.evaluate(() => navigator.clipboard.readText());
     for (const asset of MOCK_RESULT.assets) {
-      expect(clipboardText).toContain(asset.url);
-      expect(clipboardText).toContain(asset.path);
+      expect(aiClipboardText).toContain(asset.url);
+      expect(aiClipboardText).toContain(asset.path);
     }
-    expect(clipboardText).toContain(MOCK_RESULT.zipUrl);
+    expect(aiClipboardText).toContain(MOCK_RESULT.zipUrl);
     // No other job's/result's URL shape should leak in — a same-origin sanity check against the mock.
-    expect(clipboardText.match(/https:\/\/blob\.example\.vercel-storage\.com\/results\/[^/]+\//g)?.every((match) => match.includes("mock-job"))).toBe(
+    expect(aiClipboardText.match(/https:\/\/blob\.example\.vercel-storage\.com\/results\/[^/]+\//g)?.every((match) => match.includes("mock-job"))).toBe(
       true,
     );
   }

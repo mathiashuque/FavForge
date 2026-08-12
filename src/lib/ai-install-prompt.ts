@@ -9,7 +9,7 @@ function curlLine(relativePath: string, url: string): string {
 export function buildAiInstallationPrompt({ locale, result }: { locale: Locale; result: StoredGenerationResult }): string {
   const es = locale === "es";
   const expiry = `${new Date(result.expiresAt).toISOString()} (UTC)`;
-  const markup = buildFaviconMarkup(result.output, result.hasRegularSvg, result.hasDark);
+  const markup = buildFaviconMarkup(result.output, result.hasDark);
   const lines: string[] = [];
 
   lines.push(es ? "Generé un paquete de favicon con FavForge. Instálalo en este repositorio siguiendo la evidencia real del proyecto, no una convención supuesta." : "I generated a favicon package with FavForge. Install it in this repository by following the project's actual evidence, not an assumed convention.");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseManifest, parseSizes } from "./manifest";
+import { hasSizeToken, parseManifest, parseSizes } from "./manifest";
 import { MAX_MANIFEST_BYTES } from "./limits";
 
 describe("parseManifest", () => {
@@ -50,11 +50,19 @@ describe("parseManifest", () => {
 describe("parseSizes", () => {
   it("parses WxH", () => {
     expect(parseSizes("192x192")).toEqual({ width: 192, height: 192 });
+    expect(parseSizes("48x48 192x192 any")).toEqual({ width: 48, height: 48 });
   });
 
   it("returns null for missing or malformed input", () => {
     expect(parseSizes(undefined)).toBeNull();
     expect(parseSizes("any")).toBeNull();
     expect(parseSizes("192")).toBeNull();
+  });
+});
+
+describe("hasSizeToken", () => {
+  it("matches any size token rather than only the first", () => {
+    expect(hasSizeToken("48x48 192x192 any", 192)).toBe(true);
+    expect(hasSizeToken("48x48 192x192 any", 512)).toBe(false);
   });
 });

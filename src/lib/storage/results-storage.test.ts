@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { GeneratedFile } from "@/lib/export-profiles/nextjs";
+import type { GeneratedFile } from "@/lib/export-profiles/types";
 import type { OutputSettings } from "@/types/favicon";
 
 const putPrivateObject = vi.fn();
@@ -35,7 +35,7 @@ describe("storeGeneratedResult", () => {
     signGetUrl.mockImplementation((pathname: string) => Promise.resolve(`https://blob.example.com/${pathname}`));
 
     const before = Date.now();
-    const result = await storeGeneratedResult(files, Buffer.from("zip"), { hasRegularSvg: false, hasDark: true, output });
+    const result = await storeGeneratedResult(files, Buffer.from("zip"), { hasDark: true, output });
     const after = Date.now();
 
     expect(putPrivateObject).toHaveBeenCalledTimes(files.length + 1);
@@ -58,11 +58,11 @@ describe("storeGeneratedResult", () => {
     putPrivateObject.mockResolvedValue(undefined);
     signGetUrl.mockResolvedValue("https://blob.example.com/x");
 
-    await storeGeneratedResult(files, Buffer.from("zip"), { hasRegularSvg: false, hasDark: false, output });
+    await storeGeneratedResult(files, Buffer.from("zip"), { hasDark: false, output });
     const firstPathnames = putPrivateObject.mock.calls.map((call) => call[0] as string);
     putPrivateObject.mockClear();
 
-    await storeGeneratedResult(files, Buffer.from("zip"), { hasRegularSvg: false, hasDark: false, output });
+    await storeGeneratedResult(files, Buffer.from("zip"), { hasDark: false, output });
     const secondPathnames = putPrivateObject.mock.calls.map((call) => call[0] as string);
 
     const firstPrefix = firstPathnames[0].split("/").slice(0, 2).join("/");
@@ -76,7 +76,7 @@ describe("storeGeneratedResult", () => {
     signGetUrl.mockResolvedValue("https://blob.example.com/x");
     deleteObjects.mockResolvedValue(undefined);
 
-    await expect(storeGeneratedResult(files, Buffer.from("zip"), { hasRegularSvg: false, hasDark: false, output })).rejects.toBeInstanceOf(
+    await expect(storeGeneratedResult(files, Buffer.from("zip"), { hasDark: false, output })).rejects.toBeInstanceOf(
       StorageUploadError,
     );
 
@@ -90,7 +90,7 @@ describe("storeGeneratedResult", () => {
     signGetUrl.mockResolvedValue("https://blob.example.com/x");
     deleteObjects.mockRejectedValue(new Error("delete also failed"));
 
-    await expect(storeGeneratedResult(files, Buffer.from("zip"), { hasRegularSvg: false, hasDark: false, output })).rejects.toBeInstanceOf(
+    await expect(storeGeneratedResult(files, Buffer.from("zip"), { hasDark: false, output })).rejects.toBeInstanceOf(
       StorageUploadError,
     );
   });
@@ -99,7 +99,7 @@ describe("storeGeneratedResult", () => {
     putPrivateObject.mockRejectedValueOnce(new BlobConfigError("no token"));
 
     const { StorageConfigError } = await import("./results-storage");
-    await expect(storeGeneratedResult(files, Buffer.from("zip"), { hasRegularSvg: false, hasDark: false, output })).rejects.toBeInstanceOf(
+    await expect(storeGeneratedResult(files, Buffer.from("zip"), { hasDark: false, output })).rejects.toBeInstanceOf(
       StorageConfigError,
     );
   });
@@ -108,7 +108,7 @@ describe("storeGeneratedResult", () => {
     putPrivateObject.mockRejectedValueOnce(new Error("token=SECRET123 https://blob.example.com/signed?x=SECRET123"));
 
     try {
-      await storeGeneratedResult(files, Buffer.from("zip"), { hasRegularSvg: false, hasDark: false, output });
+      await storeGeneratedResult(files, Buffer.from("zip"), { hasDark: false, output });
       expect.unreachable();
     } catch (error) {
       expect((error as Error).message).not.toContain("SECRET123");

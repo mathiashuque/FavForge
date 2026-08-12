@@ -71,7 +71,14 @@ export function parseManifest(body: Buffer): ManifestParseResult {
 /** Parses a manifest icon's `sizes` attribute (e.g. "192x192") into numeric dimensions. */
 export function parseSizes(sizes: string | undefined): { width: number; height: number } | null {
   if (!sizes) return null;
-  const match = /^(\d{1,5})x(\d{1,5})$/i.exec(sizes.trim());
-  if (!match) return null;
-  return { width: Number(match[1]), height: Number(match[2]) };
+  for (const token of sizes.trim().split(/\s+/)) {
+    const match = /^(\d{1,5})x(\d{1,5})$/i.exec(token);
+    if (match) return { width: Number(match[1]), height: Number(match[2]) };
+  }
+  return null;
+}
+
+export function hasSizeToken(sizes: string | undefined, size: number): boolean {
+  if (!sizes) return false;
+  return sizes.trim().split(/\s+/).some((token) => token.toLowerCase() === `${size}x${size}`);
 }

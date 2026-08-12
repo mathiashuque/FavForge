@@ -5,6 +5,7 @@ import { Header } from "@/components/layout/Header";
 import { ReadyWorkspace } from "@/components/ready/ReadyWorkspace";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { readyPath } from "@/lib/i18n/routes";
+import { buildPublicPageMetadata } from "@/lib/seo/metadata";
 import { resolveLocale } from "../locale";
 
 type PageProps = {
@@ -28,11 +29,14 @@ export async function generateMetadata({ params }: Pick<PageProps, "params">): P
   const locale = await resolveReadyLocale(params);
   const { ready } = getDictionary(locale);
 
-  return {
+  return buildPublicPageMetadata({
+    locale,
+    path: readyPath(locale),
+    pathsByLocale: { en: readyPath("en"), es: readyPath("es") },
     title: ready.metadata.title,
     description: ready.metadata.description,
-    alternates: { canonical: readyPath(locale), languages: { en: "/your-favicon-is-ready", es: "/es/tu-favicon-esta-listo" } },
-  };
+    indexable: false,
+  });
 }
 
 export default async function Page({ params, searchParams }: PageProps) {

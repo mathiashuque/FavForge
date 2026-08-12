@@ -20,10 +20,11 @@ export type DiscoveredLink = {
 
 export type HtmlDiscovery = {
   title: string | null;
+  baseHref: string | null;
   links: DiscoveredLink[];
 };
 
-const RELEVANT_RELS = new Set(["icon", "shortcut icon", "apple-touch-icon", "apple-touch-icon-precomposed", "manifest"]);
+const RELEVANT_RELS = new Set(["icon", "apple-touch-icon", "apple-touch-icon-precomposed", "manifest"]);
 
 export function discoverFromHtml(htmlBuffer: Buffer): HtmlDiscovery {
   const bounded = htmlBuffer.subarray(0, MAX_HTML_BYTES).toString("utf8");
@@ -36,18 +37,20 @@ export function discoverFromHtml(htmlBuffer: Buffer): HtmlDiscovery {
       voidTag: { closingSlash: true },
     });
   } catch {
-    return { title: null, links: [] };
+    return { title: null, baseHref: null, links: [] };
   }
 
   const titleEl = root.querySelector("title");
   const title = titleEl ? titleEl.text.trim().slice(0, 200) || null : null;
+  const baseHref = root.querySelector("base[href]")?.getAttribute("href")?.trim().slice(0, 2000) || null;
 
   const links: DiscoveredLink[] = [];
   for (const el of root.querySelectorAll("link")) {
-    const rel = (el.getAttribute("rel") ?? "").trim().toLowerCase();
+    const relTokens = (el.getAttribute("rel") ?? "").trim().toLowerCase().split(/\s+/).filter(Boolean);
     const href = el.getAttribute("href");
-    if (!rel || !href) continue;
-    if (!RELEVANT_RELS.has(rel)) continue;
+    if (relTokens.length === 0 || !href) continue;
+    const rel = relTokens.find((token) => RELEVANT_RELS.has(token));
+    if (!rel) continue;
     links.push({
       rel,
       href: href.trim().slice(0, 2000),
@@ -57,7 +60,13 @@ export function discoverFromHtml(htmlBuffer: Buffer): HtmlDiscovery {
     if (links.length >= 50) break;
   }
 
-  return { title, links };
+  return { title, baseHref, links };
+}
+
+/** Applies the first HTML base URL without allowing non-network schemes. */
+export function resolveDocumentBaseUrl(baseHref: string | null, documentUrl: URL): URL {
+  if (!baseHref) return documentUrl;
+  return resolveAssetUrl(baseHref, documentUrl) ?? documentUrl;
 }
 
 /** Resolves a discovered href against the document's final URL. Returns null for unsafe schemes. */

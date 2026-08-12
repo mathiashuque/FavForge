@@ -82,7 +82,7 @@ The internal generation route owns:
 
 ### Shared domain layer
 
-Types, validation rules, export profiles, and processing functions should live outside UI components and route handlers.
+Types, validation rules, universal export generation, and processing functions should live outside UI components and route handlers.
 
 ```text
 src/
@@ -108,7 +108,7 @@ src/
 │   └── upload/
 ├── lib/
 │   ├── api/                         # Internal response/error contract and browser generation client
-│   ├── export-profiles/             # Next.js and supported static-web profiles
+│   ├── export-profiles/             # One universal web-root package generator
 │   ├── i18n/                        # Locale config, dictionaries, and route-path helpers
 │   ├── image/                       # Validation and processing pipeline
 │   └── archive/                     # ZIP assembly
@@ -172,7 +172,7 @@ A schema validator such as Zod may be introduced with the generation route. Vali
 
 ### Testing
 
-- Unit tests for settings validation, export profiles, and transformation calculations.
+- Unit tests for settings validation, universal export generation, and transformation calculations.
 - Integration tests for generation-route status codes, content types, and generated archive contents.
 - Playwright tests for upload, customization, generation, download, and keyboard access.
 
@@ -204,7 +204,7 @@ Use existing favicon tools as domain inspiration, not as visual templates. FavFo
 
 ### Confidence without research
 
-Users should not have to decide how many touch icons to create or memorize format support. FavForge owns those choices through maintained export profiles and explains only the decisions that affect the user's design.
+Users should not have to decide how many touch icons to create or memorize format support. FavForge owns those choices in its maintained universal package and explains only the decisions that affect the user's design.
 
 ## 7. Main user flow
 
@@ -218,7 +218,7 @@ Supported input:
 
 Initial rules:
 
-- Maximum direct upload size: 4 MB, leaving room for multipart metadata within Vercel Function request limits.
+- Maximum aggregate direct-upload size across all selected source files: 4 MB, leaving room for multipart metadata within Vercel Function request limits.
 - Raster dimensions must be within a safe processing limit.
 - Square artwork is recommended but not required.
 - Transparent backgrounds are supported.
@@ -237,7 +237,7 @@ The editor is organized around four icon roles rather than one shared settings o
 
 Discontinued platform assets (Windows Metro tiles, MacBook Touch Bar icons) are out of scope and are not offered as configuration.
 
-Below the four icon roles, before the Generate action, output settings apply across the whole package rather than to one role: a root-relative favicon path prefix (default `/`) applied to the manifest's icon URLs, so a package can be hosted under a subpath; an optional cache-busting version string appended to those URLs as `?v=<version>`; and a toggle to skip the small creator-metadata tag FavForge otherwise embeds in generated raster images by default. None of these three change generated pixels, roles, or the fixed Next.js file-convention paths — they only affect the manifest's icon URLs and the images' embedded metadata.
+Below the four icon roles, before the Generate action, output settings apply across the whole package: a normalized root-relative favicon path prefix (default `/`) applied to manifest and markup URLs; an optional cache-busting version appended as `?v=<version>`; and a toggle to skip FavForge's small creator-metadata tag in generated raster images. The path grammar permits only safe URL segments and rejects dot segments, query, fragment, quotes, backslashes, and markup delimiters.
 
 The browser updates visual previews immediately for every role. When the user generates a package, the frontend sends the regular source plus any dedicated role sources and the full structured settings, including output settings, to the internal generation route.
 
@@ -254,7 +254,7 @@ The goal is useful visual testing, not a pixel-perfect clone of a specific brows
 
 ### Step 4 — Generate
 
-The frontend submits a multipart request to the internal generation route with the regular source, any dedicated role sources, and the structured settings. The server validates the request (including that a role's file is present only when — and exactly when — that role is dedicated), renders each export target from its own original source, creates metadata and instructions, and streams back a ZIP archive.
+The frontend validates settings and the aggregate 4 MB source-file budget, then submits a multipart request with the regular source, dedicated role sources, and structured settings. The server repeats those checks, renders each target from its original source, stores the assets and ZIP privately, and returns a typed JSON result containing one-hour signed GET URLs. The browser stores that result in IndexedDB and opens the localized ready workspace.
 
 ### Step 5 — Integrate
 
@@ -262,8 +262,8 @@ After generation, the UI should show:
 
 - A download action.
 - A summary of generated files.
-- Exact destination paths.
-- Framework-specific code or metadata.
+- Universal web-root paths and markup.
+- Stack-aware manual and AI installation guidance.
 - Warnings that do not prevent a valid export.
 
 ## 8. Internal generation route design
@@ -276,23 +276,23 @@ Accepts `multipart/form-data`:
 
 - `image`: PNG, JPEG, or SVG file.
 - `settings`: JSON containing validated icon settings.
-- `profile`: export profile identifier, initially `nextjs`.
+The aggregate size of all image fields must remain at or below 4 MB so multipart framing and settings stay below the platform's ordinary 4.5 MB request ceiling.
 
-On success, return `200 OK` with `Content-Type: application/zip` and a useful `Content-Disposition` filename.
+On success, return `200 OK` JSON with signed asset and ZIP URLs, authoritative expiry, output settings, and optional-role flags. There is no public profile selector or direct ZIP response.
 
 The first implementation should generate synchronously. An asynchronous job model should only be introduced if real processing time or deployment limits make synchronous responses unreliable.
 
 ### Checker request — implemented
 
-`POST /api/v1/check` accepts a small JSON body (`{ "url": string }`) naming a public website to audit, and returns a versioned report DTO with discovered favicon declarations, reachable/decodable/square/exact-size states, grouped findings, and safe preview asset URLs. Like generation, this stays an internal route behind the browser Checker surface (`/checker`, `/es/checker`), not a remotely callable API.
+`POST /api/v1/check` accepts a small JSON body (`{ "url": string }`) naming a public website on port 80 or 443, and returns a versioned report DTO with discovered favicon declarations, reachable/decodable/square/exact-size states, grouped findings, and bounded PNG preview data URLs. Like generation, this stays an internal route behind the browser Checker surface (`/checker`, `/es/checker`), not a published API.
 
 The route is stateless and synchronous — no site, screenshot, report, HTML, or fetched image is stored; a report exists only in the requesting browser's active session. Its remote-fetch boundary (`src/lib/checker/fetcher.ts`) never uses plain global `fetch()` for the outbound request, because `fetch()`/undici would re-resolve DNS internally after any prior validation (a TOCTOU/DNS-rebinding gap). Instead it issues requests through Node's `http`/`https` `request()` with a custom `lookup` function: that function performs DNS resolution itself (`dns.promises.lookup`, all addresses), rejects the request outright if every resolved address falls in a disallowed range, and only then hands back a validated address for the actual socket connection — resolution and validation happen atomically at connect time, with no separate resolve-then-connect window. Disallowed ranges cover loopback, unspecified/"this network", RFC1918 private space, link-local, carrier-grade NAT (100.64.0.0/10), multicast, IANA reserved/documentation ranges, broadcast, and their IPv6 equivalents (loopback, unique-local `fc00::/7`, link-local `fe80::/10`, multicast, documentation `2001:db8::/32`, and IPv4-mapped addresses classified via their embedded IPv4). URLs with embedded credentials or a non-`http(s)` scheme are rejected before any network activity. Every redirect (capped at 3) is re-parsed and revalidated in full — scheme, credentials, hostname, and every resolved address — before being followed; there is no case where a redirect target connects without going through the same validated-lookup path.
 
-Every request enforces a timeout, a per-response byte cap, and the whole check shares one wall-clock budget across the document fetch and every subsequent asset fetch, capped at a fixed maximum number of asset fetches (`src/lib/checker/limits.ts`). The checker only ever fetches the submitted document, the asset URLs its `<link>` tags or web app manifest declare, and the conventional `/favicon.ico` root fallback — it never crawls further pages, follows CSS, executes scripts, or renders anything. HTML `<link>` discovery uses `node-html-parser` rather than ad-hoc regex, and only reads `rel`/`href`/`sizes`/`type` off `<link>` elements and text off `<title>` — remote markup is never injected into FavForge's own DOM. ICO frame directories are parsed directly from the fixed 6-byte-ICONDIR-plus-16-byte-entries binary layout (no dependency needed; `sharp` doesn't expose this bookkeeping). Fetched raster images are decoded through the same guarded-`sharp` pattern used for uploads (`limitInputPixels`, `unlimited: false`); fetched SVG bytes are only ever scanned as text against the existing unsafe-content denylist before an optional guarded decode for intrinsic size.
+Every request has an inactivity timeout and an absolute timer tied to the shared wall-clock deadline; expiration destroys both request and response streams even while bytes arrive. Every body, including redirects, uses the same byte cap. The whole check shares a fixed fetch-count budget and bounded concurrency. It only fetches the submitted document, declared icon/manifest candidates, manifest icons, and the conventional `/favicon.ico` fallback. HTML discovery safely applies `<base href>` and tokenizes `rel`/`sizes`; candidate selection can try a later asset when the first is invalid. PNG, JPEG, WebP, GIF, ICO, and safe SVG inputs are inspected with bounded decoders.
 
-The response never includes raw HTML, raw manifest text, request headers, resolved IP addresses, or stack traces — only the typed report DTO (final URL/origin, title, grouped findings with stable IDs/category/severity/message-key/optional safe evidence, summary counts/status, and safe preview asset URLs). The browser maps each finding's message key to its own localized dictionary copy; the server never supplies UI prose directly.
+The response never includes raw HTML, raw manifest text, request headers, resolved IP addresses, remote preview URLs, or stack traces. Preview images are metadata-free 64 px PNG data URLs rasterized from the exact inspected bytes under a strict encoded-size cap. The browser validates DTO enums, counts, URL schemes, evidence bounds, and the preview scheme before rendering.
 
-**Before this route sees real traffic, an external/edge rate limit must be configured** (for example through Vercel's protection/rate-limiting configuration) — nothing in this route implements one, and an in-process/in-memory limiter would not be effective across Vercel's distributed function instances.
+**Before either costly route sees real traffic, configure the separate external/edge limits and staging checks in `docs/production-hardening.md`.** An in-process limiter would not be consistent across Vercel's distributed function instances.
 
 ### Error format
 
@@ -314,42 +314,40 @@ Expected status codes include:
 - `413` for oversized uploads.
 - `415` for unsupported media.
 - `422` for an image that cannot be decoded or processed.
-- `429` when rate limiting is introduced.
+- `429` from the configured external/edge rate-limit policies.
 - `500` for unexpected processing failures without leaking internals.
 
 ## 9. Generated output
 
-Generated files should be defined by typed export profiles rather than scattered hard-coded logic. The Next.js profile's contents depend on which roles are dedicated:
+Generated files are defined by one typed universal web-root package generator rather than competing dormant profiles:
 
 ```text
 favicon.ico
-icon.png
-icon.svg                  # regular source only, when it is a valid SVG
-icons/icon-dark.png        # dark role only, when dedicated
-icons/icon-dark.svg        # dark role only, when dedicated and its source is a valid SVG
-apple-icon.png
-icon-192.png
-icon-512.png
-icon-maskable-512.png
-manifest.webmanifest
+favicon-96x96.png
+favicon-dark.png                    # dark role only, when dedicated
+apple-touch-icon.png
+web-app-manifest/icon-192.png
+web-app-manifest/icon-512.png
+web-app-manifest/icon-maskable-512.png
+site.webmanifest
 README.md
 ```
 
-Each profile should define target filename, dimensions, format, background behavior, maskability, and integration instructions. Every target should render from its own role's original source — never from another resized output — to avoid quality loss and to keep dedicated variants independently correct.
+Every target defines its filename, dimensions, format, background behavior, maskability, and integration instructions. It renders from its role's original source—never from another resized output. SVG sources are accepted for high-quality rendering but never copied into the result; the exported package contains only freshly rendered raster/ICO output and generated text metadata.
 
 The generated family covers distinct roles rather than producing sizes without purpose:
 
-- SVG or PNG artwork for modern browser tabs and search surfaces, in both a light (regular) and, when configured, dark variant.
+- PNG artwork for modern browser tabs and search surfaces, in both a regular and, when configured, dark variant.
 - A small compatibility `favicon.ico` fallback, always from the regular icon.
 - A high-resolution Apple touch icon, always opaque.
 - Manifest icons for installable experiences, carrying the configured app name, short name, and colors.
 - A separately validated maskable icon with a safe, opaque background.
 
-The package summary and generated README must represent optional files truthfully: they should never claim an SVG or dark asset is present unless it was actually produced, and the README's dark-icon integration guidance should only appear when a dark asset exists. Because Next.js's file-convention icon discovery does not conditionally serve a second icon by `prefers-color-scheme`, the README documents the exact `metadata.icons` entries a consumer must add to wire up a generated dark icon.
+The package summary and generated README represent optional files truthfully and include dark-icon markup only when a dedicated dark asset exists. Installation adapts to the consumer through the ready-workspace guidance rather than parallel package layouts.
 
 `manifest.webmanifest`'s icon `src` values are built from the configured output settings: prefixed with the favicon path (default `/`, so default output is unchanged) and suffixed with `?v=<version>` only when a version string was set. The README calls out the configured favicon path and version only when they differ from the default, and always states whether generated images carry the embedded creator-metadata tag or were generated with it skipped.
 
-FavForge should keep these choices in tested export profiles so they can evolve as platform support changes. The user-facing result should emphasize what to install, not the historical complexity behind it.
+FavForge keeps these choices in one tested generator so they can evolve without exposing historical profile complexity.
 
 ## 10. Security and operational limits
 
@@ -359,10 +357,10 @@ Image processing and remote-site inspection handle hostile input. The internal g
 - Verify file signatures rather than trusting extensions or browser MIME values.
 - Configure SVG handling defensively and never inject untrusted SVG into application HTML.
 - Bound processing time and memory usage.
-- Avoid persistent storage for the initial synchronous workflow.
+- Store only generated output in private object storage for signed-URL handoff; never persist source uploads.
 - Avoid logging source images or sensitive request bodies.
-- Return generated data directly and release temporary resources promptly.
-- Add rate limiting before this or the Checker route see any real load — **neither route implements one yet**; both need an external/edge rate limit (for example Vercel's protection/rate-limiting configuration) configured before production traffic.
+- Return signed references to generated output and release temporary resources promptly.
+- Apply the separate external/edge policies in `docs/production-hardening.md` before production traffic; application memory is not a valid distributed limiter.
 - Restrict remote checker requests to public HTTP/HTTPS destinations and revalidate redirects — implemented in `src/lib/checker/url-safety.ts` and `src/lib/checker/fetcher.ts` (see the Checker request section above for the exact DNS-validation and redirect-revalidation mechanism).
 
 Authentication, keys, quotas, persistent jobs, and usage billing are future decisions, not Phase 1 requirements.
@@ -385,8 +383,8 @@ The intended production target is Vercel. The initial architecture should fit Ve
 
 Vercel Functions currently limit ordinary request and response bodies to 4.5 MB. The first release should therefore:
 
-- Limit direct source uploads to 4 MB.
-- Reject oversized inputs in the browser before making a request and repeat the check in the internal generation route.
+- Limit the aggregate of all direct source uploads to 4 MB.
+- Reject an oversized multi-file selection in the browser before making a request and repeat the aggregate check in the internal generation route.
 - Keep generated favicon packages compact and stream the ZIP response where practical.
 - Measure worst-case archive sizes in integration tests.
 
@@ -409,6 +407,7 @@ A successful generation stores the rendered package (every generated asset plus 
 - `main` represents the production deployment branch; `develop` may be used for integration CI without becoming a second long-lived environment unless needed.
 - CI remains responsible for audit, lint, typecheck, tests, and production build. Vercel is responsible for deployment, not for replacing repository quality checks.
 - Secrets and environment-specific configuration belong in Vercel project settings and local environment files, never in source control.
+- Set `SITE_URL` (an absolute `https://` origin, no path) on the production environment. It backs FavForge's own SEO metadata — `metadataBase`, canonical/hreflang links, the sitemap, and the robots sitemap entry — via `src/lib/seo/site-url.ts`. Local dev, tests, and preview builds work without it (metadata stays relative, the sitemap stays empty); an actual production deployment without a valid value logs an explicit error rather than guessing a domain. See README.md's "SEO and site metadata" section.
 
 The exact limits and available runtimes vary by plan and can change. Verify the current Vercel documentation when implementing the processing endpoint rather than encoding plan assumptions into domain logic.
 
@@ -434,7 +433,7 @@ Relevant deployment references:
 - Shared runtime validation
 - Internal generation route (`/api/v1/generate`, same-origin, browser-only)
 - Server-side image generation
-- Next.js export profile
+- Universal web-root favicon package
 - ZIP download
 - Manifest and integration instructions
 - Generation-route unit and integration tests
@@ -446,8 +445,9 @@ Relevant deployment references:
 
 - Favicon health score
 - Existing-site favicon checker (complete — `/checker`, `/es/checker`, backed by the internal, browser-only `/api/v1/check` route; requires an external/edge rate-limit configuration before production traffic)
+- Site-wide SEO and brand-metadata baseline (complete — see README.md's "SEO and site metadata": FavForge's own favicon/icon/manifest/social-preview assets, per-page canonical/hreflang/Open Graph/Twitter metadata, `robots.ts`/`sitemap.ts`, and truthful landing-page JSON-LD; requires `SITE_URL` configured before production launch)
 - Safe remote URL inspection
-- Additional framework export profiles
+- Additional framework-specific output only if measured installation failures justify it
 - Favicon format and integration guides
 
 ### Phase 4 — Scale only if needed
@@ -462,7 +462,7 @@ Expiring private object storage for generated output (with signed per-asset/ZIP 
 
 FavForge succeeds when:
 
-- A user can generate and integrate a correct Next.js favicon package without consulting outside documentation.
+- A user can generate and integrate a correct universal favicon package without consulting outside documentation.
 - The web interface produces deterministic, reproducible output for a given set of source images and settings.
 - Preview controls are responsive and representative of final generation, including per-role and light/dark differences.
 - A user who only uploads an image and presses Generate — never touching the optional roles — still gets a correct, safe default package.

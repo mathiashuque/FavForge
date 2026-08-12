@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { isSafeSvgSource } from "@/lib/image/inspect";
-import { MAX_DECODED_PIXELS, MAX_IMAGE_DIMENSION } from "./limits";
+import { MAX_DECODED_PIXELS, MAX_IMAGE_DIMENSION, MAX_PREVIEW_BYTES, PREVIEW_SIZE_PX } from "./limits";
 
 export type InspectedRemoteImage =
   | { format: "svg"; safe: true; square: boolean; width?: number; height?: number }
@@ -11,16 +11,19 @@ const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0
 const JPEG_SIGNATURE = Buffer.from([0xff, 0xd8, 0xff]);
 const GIF_SIGNATURE_87 = Buffer.from("GIF87a", "ascii");
 const GIF_SIGNATURE_89 = Buffer.from("GIF89a", "ascii");
+const RIFF_SIGNATURE = Buffer.from("RIFF", "ascii");
+const WEBP_SIGNATURE = Buffer.from("WEBP", "ascii");
 const SVG_START = /^\s*(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i;
 
 function looksLikeSvg(buffer: Buffer): boolean {
   return SVG_START.test(buffer.subarray(0, 2048).toString("utf8"));
 }
 
-function detectSignature(buffer: Buffer): "png" | "jpeg" | "gif" | "svg" | "unknown" {
+function detectSignature(buffer: Buffer): "png" | "jpeg" | "webp" | "gif" | "svg" | "unknown" {
   if (buffer.length >= 8 && buffer.subarray(0, 8).equals(PNG_SIGNATURE)) return "png";
   if (buffer.length >= 3 && buffer.subarray(0, 3).equals(JPEG_SIGNATURE)) return "jpeg";
   if (buffer.length >= 6 && (buffer.subarray(0, 6).equals(GIF_SIGNATURE_87) || buffer.subarray(0, 6).equals(GIF_SIGNATURE_89))) return "gif";
+  if (buffer.length >= 12 && buffer.subarray(0, 4).equals(RIFF_SIGNATURE) && buffer.subarray(8, 12).equals(WEBP_SIGNATURE)) return "webp";
   if (looksLikeSvg(buffer)) return "svg";
   return "unknown";
 }
@@ -52,7 +55,7 @@ export async function inspectRemoteImage(buffer: Buffer): Promise<InspectedRemot
     }
   }
 
-  if (signature === "png" || signature === "jpeg" || signature === "gif") {
+  if (signature === "png" || signature === "jpeg" || signature === "gif" || signature === "webp") {
     try {
       const metadata = await sharp(buffer, { limitInputPixels: MAX_DECODED_PIXELS, unlimited: false }).metadata();
       if (!metadata.width || !metadata.height) return { format: "unknown" };
@@ -69,4 +72,19 @@ export async function inspectRemoteImage(buffer: Buffer): Promise<InspectedRemot
   }
 
   return { format: "unknown" };
+}
+
+/** Produces immutable, metadata-free PNG bytes from the exact inspected response body. */
+export async function createSafePreviewDataUrl(buffer: Buffer, image: InspectedRemoteImage): Promise<string | null> {
+  if (image.format === "unknown") return null;
+  try {
+    const png = await sharp(buffer, { limitInputPixels: MAX_DECODED_PIXELS, unlimited: false })
+      .resize(PREVIEW_SIZE_PX, PREVIEW_SIZE_PX, { fit: "contain" })
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+    if (png.length > MAX_PREVIEW_BYTES) return null;
+    return `data:image/png;base64,${png.toString("base64")}`;
+  } catch {
+    return null;
+  }
 }

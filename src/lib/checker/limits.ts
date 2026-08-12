@@ -37,5 +37,9 @@ export const MAX_ICO_FRAMES = 32;
 /** Maximum concurrent asset fetches issued for a single check. */
 export const ASSET_FETCH_CONCURRENCY = 4;
 
+/** Sanitized preview dimensions and per-preview encoded-byte budget. */
+export const PREVIEW_SIZE_PX = 64;
+export const MAX_PREVIEW_BYTES = 32 * 1024;
+
 /** User-Agent sent with outbound checker requests; identifies the bounded, non-crawling nature of the tool. */
 export const CHECKER_USER_AGENT = "FavForgeChecker/1 (+favicon audit; not a general crawler)";

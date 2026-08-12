@@ -52,11 +52,11 @@ function isGeneratedAssetRef(value: unknown): value is { path: string; url: stri
 /** Defensively validates the generation route's JSON success contract before the browser trusts it. */
 export function isStoredGenerationResult(value: unknown): value is StoredGenerationResult {
   if (typeof value !== "object" || value === null) return false;
-  const { assets, zipUrl, expiresAt, hasRegularSvg, hasDark, output } = value as Record<string, unknown>;
+  const { assets, zipUrl, expiresAt, hasDark, output } = value as Record<string, unknown>;
   if (!Array.isArray(assets) || assets.length === 0 || !assets.every(isGeneratedAssetRef)) return false;
   if (!isHttpsUrl(zipUrl)) return false;
   if (typeof expiresAt !== "number" || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) return false;
-  if (typeof hasRegularSvg !== "boolean" || typeof hasDark !== "boolean") return false;
+  if (typeof hasDark !== "boolean") return false;
   if (typeof output !== "object" || output === null) return false;
   const { basePath, version, skipMetadataInjection } = output as Record<string, unknown>;
   if (typeof basePath !== "string" || typeof version !== "string" || typeof skipMetadataInjection !== "boolean") return false;

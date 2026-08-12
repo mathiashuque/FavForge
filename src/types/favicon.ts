@@ -42,8 +42,6 @@ export type FaviconGenerationSettings = {
 
 export type FaviconRole = "dark" | "apple" | "manifest";
 
-export type ExportProfileId = "static" | "nextjs" | "react" | "rails" | "node" | "aspnet";
-
 /** One generated output file, addressable by its package-relative path plus a short-lived signed GET URL. */
 export type GeneratedAssetRef = { path: string; url: string };
 
@@ -56,7 +54,6 @@ export type StoredGenerationResult = {
   assets: GeneratedAssetRef[];
   zipUrl: string;
   expiresAt: number;
-  hasRegularSvg: boolean;
   hasDark: boolean;
   output: OutputSettings;
 };

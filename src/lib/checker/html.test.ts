@@ -16,10 +16,17 @@ describe("discoverFromHtml", () => {
     const result = discoverFromHtml(Buffer.from(html));
     expect(result.title).toBe("Example Site");
     expect(result.links).toHaveLength(5);
+    expect(result.baseHref).toBeNull();
     expect(result.links.some((l) => l.rel === "manifest" && l.href === "/manifest.webmanifest")).toBe(true);
     expect(result.links.some((l) => l.rel === "apple-touch-icon")).toBe(true);
     // Never picks up unrelated tags like stylesheets.
     expect(result.links.some((l) => l.href.endsWith(".css"))).toBe(false);
+  });
+
+  it("tokenizes rel values and captures the first base href", () => {
+    const result = discoverFromHtml(Buffer.from('<base href="/assets/"><link rel="alternate ICON shortcut" href="favicon.ico">'));
+    expect(result.baseHref).toBe("/assets/");
+    expect(result.links).toEqual([{ rel: "icon", href: "favicon.ico", sizes: undefined, type: undefined }]);
   });
 
   it("does not throw on malformed HTML", () => {
@@ -31,6 +38,7 @@ describe("discoverFromHtml", () => {
     const result = discoverFromHtml(Buffer.from(""));
     expect(result.links).toEqual([]);
     expect(result.title).toBeNull();
+    expect(result.baseHref).toBeNull();
   });
 });
 

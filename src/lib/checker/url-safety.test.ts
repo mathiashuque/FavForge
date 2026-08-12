@@ -30,6 +30,11 @@ describe("parseCheckerTargetUrl", () => {
     expect(parseCheckerTargetUrl("https://user:pass@example.com")).toEqual({ ok: false, reason: "has-credentials" });
   });
 
+  it("rejects non-web ports", () => {
+    expect(parseCheckerTargetUrl("https://example.com:8443")).toEqual({ ok: false, reason: "unsupported-port" });
+    expect(parseCheckerTargetUrl("http://example.com:22")).toEqual({ ok: false, reason: "unsupported-port" });
+  });
+
   it("strips fragments rather than rejecting them", () => {
     const result = parseCheckerTargetUrl("https://example.com/page#section");
     expect(result.ok).toBe(true);

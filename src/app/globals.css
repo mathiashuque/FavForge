@@ -32,6 +32,13 @@ input {
   color: #ffffff;
 }
 
+.bg-grid-faint {
+  background-image:
+    linear-gradient(to right, rgba(24, 24, 27, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(24, 24, 27, 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
 .transparency-grid {
   background-color: #fff;
   background-image:

@@ -16,7 +16,7 @@ export type Finding = {
   evidence?: string;
 };
 
-export type PreviewAsset = { url: string; kind: "svg" | "raster" } | null;
+export type PreviewAsset = { dataUrl: string } | null;
 
 export type SummaryStatus = "perfect" | "needs-attention" | "incomplete";
 

@@ -24,11 +24,20 @@ function isApiErrorBody(value: unknown): value is ApiErrorBody {
 function isFinding(value: unknown): boolean {
   if (typeof value !== "object" || value === null) return false;
   const f = value as Record<string, unknown>;
+  const paramsValid = f.params === undefined || (
+    typeof f.params === "object" && f.params !== null && !Array.isArray(f.params) &&
+    Object.entries(f.params).length <= 10 &&
+    Object.entries(f.params).every(([key, item]) => key.length <= 50 && (
+      (typeof item === "string" && item.length <= 200) || (typeof item === "number" && Number.isFinite(item))
+    ))
+  );
   return (
-    typeof f.id === "string" &&
-    typeof f.category === "string" &&
-    typeof f.severity === "string" &&
-    typeof f.messageKey === "string"
+    typeof f.id === "string" && f.id.length > 0 && f.id.length <= 100 &&
+    ["classic", "search", "apple", "manifest"].includes(String(f.category)) &&
+    ["pass", "warning", "fail", "info"].includes(String(f.severity)) &&
+    typeof f.messageKey === "string" && f.messageKey.length > 0 && f.messageKey.length <= 100 &&
+    (f.evidence === undefined || (typeof f.evidence === "string" && f.evidence.length <= 300)) &&
+    paramsValid
   );
 }
 
@@ -36,19 +45,23 @@ function isPreviewAsset(value: unknown): boolean {
   if (value === null) return true;
   if (typeof value !== "object") return false;
   const p = value as Record<string, unknown>;
-  return typeof p.url === "string" && (p.kind === "svg" || p.kind === "raster");
+  return typeof p.dataUrl === "string" && p.dataUrl.startsWith("data:image/png;base64,") && p.dataUrl.length <= 50_000;
 }
 
 function isCheckReport(value: unknown): value is CheckReport {
   if (typeof value !== "object" || value === null) return false;
   const r = value as Record<string, unknown>;
   if (r.version !== 1) return false;
-  if (typeof r.requestedUrl !== "string" || typeof r.finalUrl !== "string" || typeof r.origin !== "string") return false;
-  if (r.title !== null && typeof r.title !== "string") return false;
-  if (!Array.isArray(r.findings) || !r.findings.every(isFinding)) return false;
+  if (![r.requestedUrl, r.finalUrl, r.origin].every((value) => {
+    if (typeof value !== "string" || value.length > 2048) return false;
+    try { return ["http:", "https:"].includes(new URL(value).protocol); } catch { return false; }
+  })) return false;
+  if (r.title !== null && (typeof r.title !== "string" || r.title.length > 200)) return false;
+  if (!Array.isArray(r.findings) || r.findings.length > 100 || !r.findings.every(isFinding)) return false;
   if (typeof r.summary !== "object" || r.summary === null) return false;
   const summary = r.summary as Record<string, unknown>;
-  if (typeof summary.status !== "string") return false;
+  if (!["perfect", "needs-attention", "incomplete"].includes(String(summary.status))) return false;
+  if (!["passCount", "warningCount", "failCount", "infoCount"].every((key) => Number.isInteger(summary[key]) && Number(summary[key]) >= 0)) return false;
   if (typeof r.previews !== "object" || r.previews === null) return false;
   const previews = r.previews as Record<string, unknown>;
   return ["browser", "search", "ios", "android"].every((key) => isPreviewAsset(previews[key]));

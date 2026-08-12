@@ -41,6 +41,14 @@ describe("checkSite", () => {
     expect(result).toEqual({ status: "invalid-success-response" });
   });
 
+  it("rejects unknown enums and third-party preview URLs", async () => {
+    mockFetch({ json: async () => ({ ...validReport, findings: [{ ...validReport.findings[0], severity: "maybe" }] }) });
+    expect(await checkSite("https://example.com")).toEqual({ status: "invalid-success-response" });
+
+    mockFetch({ json: async () => ({ ...validReport, previews: { ...validReport.previews, browser: { url: "https://example.com/favicon.png", kind: "raster" } } }) });
+    expect(await checkSite("https://example.com")).toEqual({ status: "invalid-success-response" });
+  });
+
   it("rejects a success response with the wrong content-type", async () => {
     mockFetch({ headers: new Headers({ "content-type": "text/html" }), json: async () => validReport });
     const result = await checkSite("https://example.com");
