@@ -1,4 +1,0 @@
-interface:
-  display_name: "Write FavForge Feature Prompt"
-  short_description: "Plan executable FavForge feature briefs"
-  default_prompt: "Use $write-favforge-feature-prompt to plan the next FavForge feature as a clean-context implementation prompt."

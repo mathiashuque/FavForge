@@ -16,3 +16,11 @@ next-env.d.ts
 /test-results
 /blob-report
 .vercel
+
+# Agent-assisted development scaffolding (kept locally, not published)
+/docs
+/prompts
+AGENTS.md
+CLAUDE.md
+.agents/
+.claude/

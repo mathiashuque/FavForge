@@ -292,7 +292,7 @@ Every request has an inactivity timeout and an absolute timer tied to the shared
 
 The response never includes raw HTML, raw manifest text, request headers, resolved IP addresses, remote preview URLs, or stack traces. Preview images are metadata-free 64 px PNG data URLs rasterized from the exact inspected bytes under a strict encoded-size cap. The browser validates DTO enums, counts, URL schemes, evidence bounds, and the preview scheme before rendering.
 
-**Before either costly route sees real traffic, configure the separate external/edge limits and staging checks in `docs/production-hardening.md`.** An in-process limiter would not be consistent across Vercel's distributed function instances.
+**Before either costly route sees real traffic, configure separate external/edge rate limits and staging checks.** An in-process limiter would not be consistent across Vercel's distributed function instances.
 
 ### Error format
 
@@ -360,7 +360,7 @@ Image processing and remote-site inspection handle hostile input. The internal g
 - Store only generated output in private object storage for signed-URL handoff; never persist source uploads.
 - Avoid logging source images or sensitive request bodies.
 - Return signed references to generated output and release temporary resources promptly.
-- Apply the separate external/edge policies in `docs/production-hardening.md` before production traffic; application memory is not a valid distributed limiter.
+- Apply separate external/edge rate-limit policies before production traffic; application memory is not a valid distributed limiter.
 - Restrict remote checker requests to public HTTP/HTTPS destinations and revalidate redirects — implemented in `src/lib/checker/url-safety.ts` and `src/lib/checker/fetcher.ts` (see the Checker request section above for the exact DNS-validation and redirect-revalidation mechanism).
 
 Authentication, keys, quotas, persistent jobs, and usage billing are future decisions, not Phase 1 requirements.
