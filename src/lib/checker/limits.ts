@@ -22,6 +22,9 @@ export const MAX_HTML_BYTES = 1 * 1024 * 1024;
 /** Maximum bytes read while parsing a web app manifest. */
 export const MAX_MANIFEST_BYTES = 256 * 1024;
 
+/** Maximum bytes parsed from robots.txt, matching Google's documented limit. */
+export const MAX_ROBOTS_BYTES = 500 * 1024;
+
 /** Maximum number of distinct asset URLs the checker will fetch for a single check. */
 export const MAX_ASSET_FETCHES = 10;
 
