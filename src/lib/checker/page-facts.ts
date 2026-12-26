@@ -1,6 +1,7 @@
-import { parse, type HTMLElement } from "node-html-parser";
+import type { HTMLElement } from "node-html-parser";
 import { resolveAssetUrl, resolveDocumentBaseUrl } from "./html";
-import { MAX_HTML_BYTES, MIN_TEXT_WORDS } from "./limits";
+import { MIN_TEXT_WORDS } from "./limits";
+import { parseHtml } from "./parse-html";
 
 /** SEO-relevant facts read from one HTML document. Holds remote text; never sent to the client as is. */
 export type PageFacts = {
@@ -62,13 +63,7 @@ function countInternalLinks(root: HTMLElement, baseUrl: URL, finalUrl: URL): num
 }
 
 export function extractPageFacts(html: Buffer, finalUrl: URL): PageFacts {
-  // The parser keeps the doctype as text, which would count as words.
-  const source = html.subarray(0, MAX_HTML_BYTES).toString("utf8").replace(/<!doctype[^>]*>/i, "");
-  const root = parse(source, {
-    lowerCaseTagName: true,
-    comment: false,
-    voidTag: { closingSlash: true },
-  });
+  const { root, truncated } = parseHtml(html);
 
   const metas = root.querySelectorAll("meta").map((el) => ({
     name: (el.getAttribute("name") ?? el.getAttribute("property") ?? "").trim().toLowerCase(),
@@ -108,7 +103,7 @@ export function extractPageFacts(html: Buffer, finalUrl: URL): PageFacts {
       jsonLdValid: jsonLd.filter((el) => isValidJson(el.rawText)).length,
       microdata: root.querySelector("[itemscope]") !== null,
     },
-    truncated: html.length > MAX_HTML_BYTES,
+    truncated,
   };
 
   // Last, because it removes nodes that the facts above depend on.

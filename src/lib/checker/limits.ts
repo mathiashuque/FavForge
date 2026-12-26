@@ -53,3 +53,6 @@ export const CHECKER_USER_AGENT = "FavForgeChecker/1 (+SEO audit; not a general 
 /** Below this word count a page has almost no readable text; at the second bound it has enough. */
 export const MIN_TEXT_WORDS = 50;
 export const GOOD_TEXT_WORDS = 200;
+
+/** Maximum start tags parsed from a page. Bounds parser time on deeply nested documents. */
+export const MAX_HTML_TAGS = 15_000;
