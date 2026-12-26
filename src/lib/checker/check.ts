@@ -1,14 +1,16 @@
 import { ApiError } from "@/lib/api/response";
-import { fetchPublicResource, type FetchedResource } from "./fetcher";
+import { fetchPublicResource } from "./fetcher";
 import { discoverFromHtml, resolveAssetUrl, resolveDocumentBaseUrl, type DiscoveredLink } from "./html";
 import { parseIcoDirectory, type IcoFrame } from "./ico";
 import { createSafePreviewDataUrl, inspectRemoteImage, type InspectedRemoteImage } from "./image";
-import { ASSET_FETCH_CONCURRENCY, MAX_ASSET_FETCHES, TOTAL_CHECK_BUDGET_MS } from "./limits";
+import { ASSET_FETCH_CONCURRENCY, MAX_ASSET_FETCHES, SITEMAP_FETCH_RESERVE, TOTAL_CHECK_BUDGET_MS } from "./limits";
 import { hasSizeToken, parseManifest, type ManifestIcon } from "./manifest";
+import { extractPageFacts } from "./page-facts";
 import { buildReport, type AssetEvidence, type CheckEvidence, type CheckReport, type ManifestEvidence, type PreviewAsset } from "./report";
+import { evaluateSeoFindings } from "./seo-rules";
+import { checkOgImage, checkRobotsAndSitemap, type FetchOutcome } from "./site-files";
 import { parseCheckerTargetUrl } from "./url-safety";
 
-type FetchOutcome = { ok: true; resource: FetchedResource } | { ok: false };
 type Budget = { count: number; active: number; waiters: Array<() => void> };
 type EvaluatedImage = AssetEvidence & { correctSize?: boolean; preview: PreviewAsset };
 type IcoAssetEvidence = AssetEvidence & { frames?: IcoFrame[] };
@@ -25,21 +27,29 @@ function releaseFetchSlot(budget: Budget): void {
   budget.waiters.shift()?.();
 }
 
-async function safeFetch(url: URL, deadlineAt: number, budget: Budget): Promise<FetchOutcome> {
-  if (budget.count >= MAX_ASSET_FETCHES || Date.now() >= deadlineAt) return { ok: false };
+/** Fetches within the shared budget. The sitemap is requested late, so other assets leave it a slot. */
+async function safeFetch(url: URL, deadlineAt: number, budget: Budget, maxFetches = MAX_ASSET_FETCHES - SITEMAP_FETCH_RESERVE): Promise<FetchOutcome> {
+  const refusal = (): FetchOutcome | null => {
+    if (Date.now() >= deadlineAt) return { ok: false, code: "FETCH_TIMEOUT" };
+    return budget.count >= maxFetches ? { ok: false, code: "UNREACHABLE_TARGET" } : null;
+  };
+  const refusedEarly = refusal();
+  if (refusedEarly) return refusedEarly;
   await acquireFetchSlot(budget);
-  if (budget.count >= MAX_ASSET_FETCHES || Date.now() >= deadlineAt) {
-    releaseFetchSlot(budget);
-    return { ok: false };
-  }
-  budget.count += 1;
   try {
+    const refused = refusal();
+    if (refused) return refused;
+    budget.count += 1;
     return { ok: true, resource: await fetchPublicResource(url, deadlineAt) };
-  } catch {
-    return { ok: false };
+  } catch (error) {
+    return { ok: false, code: error instanceof ApiError ? error.code : "UNREACHABLE_TARGET" };
   } finally {
     releaseFetchSlot(budget);
   }
+}
+
+function isHtml(contentType: string | null): boolean {
+  return !contentType || /^\s*(?:text\/html|application\/xhtml\+xml)\b/i.test(contentType);
 }
 
 function normalizedPath(url: URL): string {
@@ -180,8 +190,8 @@ async function evaluateManifest(
   return { evidence: { declared: true, fetchFailed: true }, preview: null };
 }
 
-/** Runs one bounded, SSRF-safe and evidence-based favicon audit. */
-export async function runFaviconCheck(rawInput: string): Promise<CheckReport> {
+/** Runs one bounded, SSRF-safe and evidence-based SEO audit of a single page, favicon included. */
+export async function runSiteCheck(rawInput: string): Promise<CheckReport> {
   const parsed = parseCheckerTargetUrl(rawInput);
   if (!parsed.ok) throw new ApiError(400, "INVALID_URL", "Enter a valid public http:// or https:// website URL on port 80 or 443.");
 
@@ -190,8 +200,11 @@ export async function runFaviconCheck(rawInput: string): Promise<CheckReport> {
   const documentFetch = await safeFetch(parsed.url, deadlineAt, budget);
   if (!documentFetch.ok) throw new ApiError(502, "UNREACHABLE_TARGET", "The website could not be reached.");
   const doc = documentFetch.resource;
-  if (doc.status < 200 || doc.status >= 400) throw new ApiError(502, "UNREACHABLE_TARGET", "The website did not return a usable page.");
+  if (doc.status >= 400) throw new ApiError(502, "TARGET_ERROR_STATUS", "The website answered with an error status.");
+  if (doc.status < 200 || doc.status >= 300) throw new ApiError(502, "UNREACHABLE_TARGET", "The website did not return a usable page.");
+  if (!isHtml(doc.contentType)) throw new ApiError(422, "NOT_HTML", "The address does not return an HTML page.");
 
+  const facts = extractPageFacts(doc.body, doc.finalUrl);
   const discovery = discoverFromHtml(doc.body);
   const finalUrl = doc.finalUrl;
   const assetBaseUrl = resolveDocumentBaseUrl(discovery.baseHref, finalUrl);
@@ -202,7 +215,13 @@ export async function runFaviconCheck(rawInput: string): Promise<CheckReport> {
   const appleLinks = discovery.links.filter((link) => link.rel === "apple-touch-icon" || link.rel === "apple-touch-icon-precomposed");
   const manifestLinks = discovery.links.filter((link) => link.rel === "manifest");
 
-  const [svgFavicon, png96Favicon, icoFavicon, appleTouchIcon, manifestResult] = await Promise.all([
+  // Started before the icon checks so that a page with many icons cannot use up their fetches.
+  const fetchFile = (url: URL) => safeFetch(url, deadlineAt, budget);
+  const fetchSitemap = (url: URL) => safeFetch(url, deadlineAt, budget, MAX_ASSET_FETCHES);
+  const siteFiles = Promise.all([checkRobotsAndSitemap(finalUrl, fetchFile, fetchSitemap), checkOgImage(facts, fetchFile)]);
+
+  const [[robotsAndSitemap, ogImage], svgFavicon, png96Favicon, icoFavicon, appleTouchIcon, manifestResult] = await Promise.all([
+    siteFiles,
     evaluateImageCandidates(svgLinks, assetBaseUrl, deadlineAt, budget, undefined, (image) => image.format === "svg" && image.square),
     evaluateImageCandidates(png96Links, assetBaseUrl, deadlineAt, budget, 96, (_image, correct) => correct === true),
     evaluateIcoCandidates(
@@ -228,7 +247,8 @@ export async function runFaviconCheck(rawInput: string): Promise<CheckReport> {
     appleTouchIcon,
     manifest: manifestResult.evidence,
   };
-  return buildReport(evidence, {
+  const seoFindings = evaluateSeoFindings({ finalUrl, facts, robotsTag: doc.robotsTag, ...robotsAndSitemap, ogImage });
+  return buildReport(evidence, seoFindings, {
     browser: svgFavicon.preview ?? png96Favicon.preview,
     search: png96Favicon.preview ?? svgFavicon.preview,
     ios: appleTouchIcon.preview,

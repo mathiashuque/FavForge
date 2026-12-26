@@ -14,7 +14,7 @@ const baseEvidence: CheckEvidence = {
 };
 
 describe("evaluateFindings + summarizeFindings", () => {
-  it("produces a perfect summary when every required check passes with no warnings", () => {
+  it("reports only passes when every required check passes with no warnings", () => {
     const evidence: CheckEvidence = {
       ...baseEvidence,
       svgFavicon: { declared: true, path: "/favicon.svg", image: { format: "svg", safe: true, square: true, width: 32, height: 32 } },
@@ -47,10 +47,9 @@ describe("evaluateFindings + summarizeFindings", () => {
     const summary = summarizeFindings(findings);
     expect(summary.failCount).toBe(0);
     expect(summary.warningCount).toBe(0);
-    expect(summary.status).toBe("perfect");
   });
 
-  it("reports incomplete when a required asset fails", () => {
+  it("counts a failure when a required asset fails", () => {
     const evidence: CheckEvidence = {
       ...baseEvidence,
       svgFavicon: { declared: true, path: "/favicon.svg", fetchFailed: true },
@@ -58,15 +57,13 @@ describe("evaluateFindings + summarizeFindings", () => {
     const findings = evaluateFindings(evidence);
     const summary = summarizeFindings(findings);
     expect(summary.failCount).toBeGreaterThan(0);
-    expect(summary.status).toBe("incomplete");
   });
 
-  it("reports needs-attention when only optional recommendations are missing", () => {
+  it("counts warnings when only optional recommendations are missing", () => {
     const findings = evaluateFindings(baseEvidence);
     const summary = summarizeFindings(findings);
     expect(summary.failCount).toBe(0);
     expect(summary.warningCount).toBeGreaterThan(0);
-    expect(summary.status).toBe("needs-attention");
   });
 
   it("flags a non-square SVG favicon as a warning, not a failure", () => {

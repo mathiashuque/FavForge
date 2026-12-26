@@ -1,5 +1,8 @@
 import { API_ERROR_CODES, type ApiErrorBody, type ApiErrorCode } from "./contract";
-import type { CheckReport } from "@/lib/checker/report";
+import type { CheckReport, FindingCategory, SectionId } from "@/lib/checker/report";
+
+const SECTION_IDS: SectionId[] = ["indexing", "metadata", "content", "social", "technical", "favicon"];
+const CATEGORIES: FindingCategory[] = ["indexing", "metadata", "content", "social", "technical", "classic", "search", "apple", "manifest"];
 
 export type CheckResult =
   | { status: "success"; report: CheckReport }
@@ -21,6 +24,29 @@ function isApiErrorBody(value: unknown): value is ApiErrorBody {
   return isKnownErrorCode(code) && typeof message === "string" && Array.isArray(details) && details.every((item) => typeof item === "string");
 }
 
+function isPoints(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const { earned, max } = value as Record<string, unknown>;
+  return typeof earned === "number" && typeof max === "number" && earned >= 0 && max <= 10 && earned <= max + 1e-9;
+}
+
+function isScore(value: unknown, findingIds: Set<unknown>): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const s = value as Record<string, unknown>;
+  return (
+    typeof s.value === "number" && s.value >= 1 && s.value <= 10 &&
+    ["good", "fair", "poor"].includes(String(s.band)) &&
+    typeof s.blocked === "boolean" && typeof s.contentNotScored === "boolean" &&
+    Array.isArray(s.sections) && s.sections.length === SECTION_IDS.length &&
+    s.sections.every((section: unknown, index) => {
+      if (typeof section !== "object" || section === null) return false;
+      const { id, earned, max } = section as Record<string, unknown>;
+      return id === SECTION_IDS[index] && isPoints({ earned: earned === null ? 0 : earned, max });
+    }) &&
+    Array.isArray(s.topFixes) && s.topFixes.length <= 3 && s.topFixes.every((id: unknown) => findingIds.has(id))
+  );
+}
+
 function isFinding(value: unknown): boolean {
   if (typeof value !== "object" || value === null) return false;
   const f = value as Record<string, unknown>;
@@ -33,10 +59,11 @@ function isFinding(value: unknown): boolean {
   );
   return (
     typeof f.id === "string" && f.id.length > 0 && f.id.length <= 100 &&
-    ["classic", "search", "apple", "manifest"].includes(String(f.category)) &&
+    (CATEGORIES as string[]).includes(String(f.category)) &&
     ["pass", "warning", "fail", "info"].includes(String(f.severity)) &&
     typeof f.messageKey === "string" && f.messageKey.length > 0 && f.messageKey.length <= 100 &&
     (f.evidence === undefined || (typeof f.evidence === "string" && f.evidence.length <= 300)) &&
+    (f.points === undefined || isPoints(f.points)) &&
     paramsValid
   );
 }
@@ -51,16 +78,16 @@ function isPreviewAsset(value: unknown): boolean {
 function isCheckReport(value: unknown): value is CheckReport {
   if (typeof value !== "object" || value === null) return false;
   const r = value as Record<string, unknown>;
-  if (r.version !== 1) return false;
+  if (r.version !== 2) return false;
   if (![r.requestedUrl, r.finalUrl, r.origin].every((value) => {
     if (typeof value !== "string" || value.length > 2048) return false;
     try { return ["http:", "https:"].includes(new URL(value).protocol); } catch { return false; }
   })) return false;
   if (r.title !== null && (typeof r.title !== "string" || r.title.length > 200)) return false;
   if (!Array.isArray(r.findings) || r.findings.length > 100 || !r.findings.every(isFinding)) return false;
+  if (!isScore(r.score, new Set(r.findings.map((finding: { id: unknown }) => finding.id)))) return false;
   if (typeof r.summary !== "object" || r.summary === null) return false;
   const summary = r.summary as Record<string, unknown>;
-  if (!["perfect", "needs-attention", "incomplete"].includes(String(summary.status))) return false;
   if (!["passCount", "warningCount", "failCount", "infoCount"].every((key) => Number.isInteger(summary[key]) && Number(summary[key]) >= 0)) return false;
   if (typeof r.previews !== "object" || r.previews === null) return false;
   const previews = r.previews as Record<string, unknown>;

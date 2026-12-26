@@ -1,9 +1,12 @@
 import type { InspectedRemoteImage } from "./image";
 import type { IcoFrame } from "./ico";
 import { hasFrameSize } from "./ico";
+import { scoreFindings, withFaviconPoints } from "./score";
 
 export type FindingSeverity = "pass" | "warning" | "fail" | "info";
-export type FindingCategory = "classic" | "search" | "apple" | "manifest";
+export type SectionId = "indexing" | "metadata" | "content" | "social" | "technical" | "favicon";
+export type FaviconCategory = "classic" | "search" | "apple" | "manifest";
+export type FindingCategory = Exclude<SectionId, "favicon"> | FaviconCategory;
 
 export type Finding = {
   id: string;
@@ -14,20 +17,34 @@ export type Finding = {
   params?: Record<string, string | number>;
   /** Safe short evidence string, e.g. a normalized path or "96x96". Never raw remote text. */
   evidence?: string;
+  /** Share of the section score; absent when the finding is informational. */
+  points?: { earned: number; max: number };
 };
 
 export type PreviewAsset = { dataUrl: string } | null;
 
-export type SummaryStatus = "perfect" | "needs-attention" | "incomplete";
+export type ScoreReport = {
+  /** Overall rating from 1 to 10, with one decimal. */
+  value: number;
+  band: "good" | "fair" | "poor";
+  /** The page keeps itself out of Google, which caps the rating. */
+  blocked: boolean;
+  contentNotScored: boolean;
+  /** `earned` is null when nothing in the section could be scored. */
+  sections: { id: SectionId; earned: number | null; max: number }[];
+  /** Finding ids, most valuable fix first. */
+  topFixes: string[];
+};
 
 export type CheckReport = {
-  version: 1;
+  version: 2;
   requestedUrl: string;
   finalUrl: string;
   origin: string;
   title: string | null;
+  score: ScoreReport;
   findings: Finding[];
-  summary: { status: SummaryStatus; passCount: number; warningCount: number; failCount: number; infoCount: number };
+  summary: { passCount: number; warningCount: number; failCount: number; infoCount: number };
   previews: { browser: PreviewAsset; search: PreviewAsset; ios: PreviewAsset; android: PreviewAsset };
 };
 
@@ -75,7 +92,7 @@ function pushFinding(findings: Finding[], finding: Finding): void {
   findings.push(finding);
 }
 
-/** Evaluates all typed findings for a completed check from gathered evidence. Pure — no I/O. */
+/** Evaluates all favicon findings for a completed check from gathered evidence. Pure — no I/O. */
 export function evaluateFindings(evidence: CheckEvidence): Finding[] {
   const findings: Finding[] = [];
 
@@ -217,29 +234,24 @@ export function evaluateFindings(evidence: CheckEvidence): Finding[] {
   return findings;
 }
 
-/** "perfect" only if there are zero warnings/failures among findings; otherwise a graded status. */
 export function summarizeFindings(findings: Finding[]): CheckReport["summary"] {
   const passCount = findings.filter((f) => f.severity === "pass").length;
   const warningCount = findings.filter((f) => f.severity === "warning").length;
   const failCount = findings.filter((f) => f.severity === "fail").length;
   const infoCount = findings.filter((f) => f.severity === "info").length;
 
-  let status: SummaryStatus;
-  if (failCount === 0 && warningCount === 0) status = "perfect";
-  else if (failCount > 0) status = "incomplete";
-  else status = "needs-attention";
-
-  return { status, passCount, warningCount, failCount, infoCount };
+  return { passCount, warningCount, failCount, infoCount };
 }
 
-export function buildReport(evidence: CheckEvidence, previews: CheckReport["previews"]): CheckReport {
-  const findings = evaluateFindings(evidence);
+export function buildReport(evidence: CheckEvidence, seoFindings: Finding[], previews: CheckReport["previews"]): CheckReport {
+  const findings = [...seoFindings, ...withFaviconPoints(evaluateFindings(evidence))];
   return {
-    version: 1,
+    version: 2,
     requestedUrl: evidence.requestedUrl,
     finalUrl: evidence.finalUrl,
     origin: evidence.origin,
     title: evidence.title,
+    score: scoreFindings(findings),
     findings,
     summary: summarizeFindings(findings),
     previews,
