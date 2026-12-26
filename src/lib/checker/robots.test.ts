@@ -14,6 +14,9 @@ describe("robots.txt rules", () => {
     ["supports wildcards and end anchors", "User-agent: *\nDisallow: /*.pdf$", "/a.pdf", false],
     ["respects the end anchor", "User-agent: *\nDisallow: /*.pdf$", "/a.pdf?x=1", true],
     ["backtracks to a later anchored match", "User-agent: *\nDisallow: /*.pdf$", "/a.pdf.pdf", false],
+    ["does not reuse characters for an anchored ending", "User-agent: *\nDisallow: /ab*b$", "/ab", true],
+    ["matches an anchored pattern without wildcards", "User-agent: *\nDisallow: /a$", "/a", false],
+    ["matches several wildcards in order", "User-agent: *\nDisallow: /*/x/*.php", "/a/x/b.php5", false],
     ["ignores comments and a BOM", "\uFEFFUser-agent: * # all\nDisallow: /p # private", "/p", false],
     ["ignores an HTML fallback page", "<!doctype html><html></html>", "/a", true],
   ])("%s", (_name, txt, path, expected) => {
@@ -23,6 +26,13 @@ describe("robots.txt rules", () => {
   it("matches hostile wildcard patterns quickly", () => {
     const started = Date.now();
     expect(allowed(`User-agent: *\nDisallow: /${"*a".repeat(900)}b$`, `/${"a".repeat(2_000)}`)).toBe(true);
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
+  it("stays fast on a full-size file of near-matching rules", () => {
+    const robots = parseRobotsTxt(Buffer.from(`User-agent: *\n${`Disallow: /*${"a".repeat(900)}b\n`.repeat(560)}`));
+    const started = Date.now();
+    expect(isAllowedForGooglebot(robots, `/${"a".repeat(2_000)}`)).toBe(true);
     expect(Date.now() - started).toBeLessThan(500);
   });
 

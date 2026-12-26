@@ -43,29 +43,21 @@ function encodeNonAscii(value: string): string {
   return value.replace(/[^\x00-\x7F]+/g, (chars) => encodeURIComponent(chars.toWellFormed()));
 }
 
-/** Greedy wildcard matching. Avoids a generated RegExp because the pattern is untrusted. */
+/** Matches literal segments in order. Avoids a generated RegExp because the pattern is untrusted. */
 function matchesPattern(rawPattern: string, path: string): boolean {
-  const pattern = rawPattern.endsWith("$") ? rawPattern.slice(0, -1) : `${rawPattern}*`;
-  let p = 0;
-  let s = 0;
-  let starAt = -1;
-  let resumeAt = 0;
-  while (s < path.length) {
-    if (pattern[p] === "*") {
-      starAt = p++;
-      resumeAt = s;
-    } else if (p < pattern.length && pattern[p] === path[s]) {
-      p += 1;
-      s += 1;
-    } else if (starAt >= 0) {
-      p = starAt + 1;
-      s = ++resumeAt;
-    } else {
-      return false;
-    }
+  const anchored = rawPattern.endsWith("$");
+  const [first, ...rest] = (anchored ? rawPattern.slice(0, -1) : rawPattern).split("*");
+  if (!path.startsWith(first)) return false;
+  const last = anchored ? rest.pop() : undefined;
+  if (anchored && last === undefined) return path === first;
+
+  let position = first.length;
+  for (const segment of rest) {
+    const found = path.indexOf(segment, position);
+    if (found < 0) return false;
+    position = found + segment.length;
   }
-  while (pattern[p] === "*") p += 1;
-  return p === pattern.length;
+  return last === undefined || (path.length - last.length >= position && path.endsWith(last));
 }
 
 /** Applies Google's precedence: the most specific group, then the longest rule, then allow on a tie. */
