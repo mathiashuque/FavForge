@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { CheckerResult } from "@/components/checker/CheckerResult";
 import { checkSite, type CheckResult } from "@/lib/api/check-client";
+import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { CheckReport } from "@/lib/checker/report";
 
 type CheckerState = { status: "idle" } | { status: "pending" } | { status: "error"; message: string } | { status: "success"; report: CheckReport };
 
-type CheckerShellProps = { dictionary: Dictionary };
+type CheckerShellProps = { locale: Locale; dictionary: Dictionary };
 
 function describeCheckError(result: Exclude<CheckResult, { status: "success" } | { status: "aborted" }>, dictionary: Dictionary["checker"]) {
   if (result.status === "api-error") {
@@ -22,7 +23,7 @@ function describeCheckError(result: Exclude<CheckResult, { status: "success" } |
   return dictionary.errors.invalidResponse;
 }
 
-export function CheckerShell({ dictionary }: CheckerShellProps) {
+export function CheckerShell({ locale, dictionary }: CheckerShellProps) {
   const { checker } = dictionary;
   const [url, setUrl] = useState("");
   const [state, setState] = useState<CheckerState>({ status: "idle" });
@@ -79,7 +80,7 @@ export function CheckerShell({ dictionary }: CheckerShellProps) {
             transition={{ duration: 0.2 }}
             className="motion-reduce:transition-none"
           >
-            <CheckerResult report={state.report} dictionary={checker} onCheckAnother={handleCheckAnother} />
+            <CheckerResult report={state.report} locale={locale} dictionary={checker} onCheckAnother={handleCheckAnother} />
           </motion.div>
         ) : (
           <motion.div

@@ -3,10 +3,10 @@ import { test, expect } from "@playwright/test";
 const indexableSurfaces = [
   { path: "/", title: "FavForge — Favicon generator for developers" },
   { path: "/generator", title: "FavForge Generator — Build your favicon package" },
-  { path: "/checker", title: "FavForge — Favicon checker" },
+  { path: "/checker", title: "FavForge — SEO checker" },
   { path: "/es", title: "FavForge — Generador de favicons para desarrolladores" },
   { path: "/es/generator", title: "Generador de FavForge — Crea tu paquete de favicons" },
-  { path: "/es/checker", title: "FavForge — Verificador de favicon" },
+  { path: "/es/checker", title: "FavForge — Verificador SEO" },
 ];
 
 for (const surface of indexableSurfaces) {

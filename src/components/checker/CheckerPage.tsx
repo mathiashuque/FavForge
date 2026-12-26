@@ -24,7 +24,7 @@ export function CheckerPage({ locale, dictionary }: CheckerPageProps) {
                 </section>
               </Reveal>
               <Reveal delay={0.08}>
-                <CheckerShell dictionary={dictionary} />
+                <CheckerShell locale={locale} dictionary={dictionary} />
               </Reveal>
             </div>
             <Reveal delay={0.14}>

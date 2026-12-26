@@ -129,7 +129,7 @@ Favicons look simple, but modern websites require several formats, sizes, metada
 - Generate a correct, reproducible output package.
 - Download everything as a ZIP.
 - Copy universal installation markup and a repository-led AI installation prompt.
-- Check an existing website and diagnose favicon problems.
+- Check an existing page's SEO, favicon included, and see what to fix first.
 
 The project demonstrates frontend product design, image processing, server-side generation, TypeScript, accessibility, validation, downloadable artifact generation, and developer experience without requiring unnecessary infrastructure.
 
@@ -138,7 +138,7 @@ The project demonstrates frontend product design, image processing, server-side 
 The product can grow into three related surfaces without trying to launch all of them at once:
 
 1. **Generator** — the primary editor and export workflow.
-2. **Checker** — an existing-site audit with visual results and technical findings.
+2. **Checker** — a single-page SEO audit with a 1–10 score, prioritized fixes, and detailed favicon results.
 3. **Guides** — concise reference material explaining formats, platforms, integration, and common failures.
 
 A built-in logo maker is not part of the initial scope. FavForge begins with user-provided artwork and can consider basic source creation only after the generation and checker experiences are strong.
@@ -284,11 +284,13 @@ The first implementation should generate synchronously. An asynchronous job mode
 
 ### Checker request — implemented
 
-`POST /api/v1/check` accepts a small JSON body (`{ "url": string }`) naming a public website on port 80 or 443, and returns a versioned report DTO with discovered favicon declarations, reachable/decodable/square/exact-size states, grouped findings, and bounded PNG preview data URLs. Like generation, this stays an internal route behind the browser Checker surface (`/checker`, `/es/checker`), not a published API.
+`POST /api/v1/check` accepts a small JSON body (`{ "url": string }`) naming a public website on port 80 or 443, and returns a versioned report DTO with a 1–10 SEO score, six scored sections, prioritized fixes, discovered favicon states, and bounded PNG preview data URLs. Like generation, this stays an internal route behind the browser Checker surface (`/checker`, `/es/checker`), not a published API.
+
+The score is rule-based and covers only the submitted page: indexing (3 points), title and description (2), content (2), social sharing (1), technical basics (1), and favicon (1). Rules live in `src/lib/checker/seo-rules.ts` and scoring in `src/lib/checker/score.ts`. A page blocked by `noindex` or `robots.txt` scores 3 at most, and the minimum is 1. Checks that cannot be verified, and content that needs JavaScript to appear, leave the total instead of costing points. Pages that answer with status 400 or above, or that are not HTML, return an error instead of a score. Speed, backlinks, and rankings are not measured.
 
 The route is stateless and synchronous — no site, screenshot, report, HTML, or fetched image is stored; a report exists only in the requesting browser's active session. Its remote-fetch boundary (`src/lib/checker/fetcher.ts`) never uses plain global `fetch()` for the outbound request, because `fetch()`/undici would re-resolve DNS internally after any prior validation (a TOCTOU/DNS-rebinding gap). Instead it issues requests through Node's `http`/`https` `request()` with a custom `lookup` function: that function performs DNS resolution itself (`dns.promises.lookup`, all addresses), rejects the request outright if every resolved address falls in a disallowed range, and only then hands back a validated address for the actual socket connection — resolution and validation happen atomically at connect time, with no separate resolve-then-connect window. Disallowed ranges cover loopback, unspecified/"this network", RFC1918 private space, link-local, carrier-grade NAT (100.64.0.0/10), multicast, IANA reserved/documentation ranges, broadcast, and their IPv6 equivalents (loopback, unique-local `fc00::/7`, link-local `fe80::/10`, multicast, documentation `2001:db8::/32`, and IPv4-mapped addresses classified via their embedded IPv4). URLs with embedded credentials or a non-`http(s)` scheme are rejected before any network activity. Every redirect (capped at 3) is re-parsed and revalidated in full — scheme, credentials, hostname, and every resolved address — before being followed; there is no case where a redirect target connects without going through the same validated-lookup path.
 
-Every request has an inactivity timeout and an absolute timer tied to the shared wall-clock deadline; expiration destroys both request and response streams even while bytes arrive. Every body, including redirects, uses the same byte cap. The whole check shares a fixed fetch-count budget and bounded concurrency. It only fetches the submitted document, declared icon/manifest candidates, manifest icons, and the conventional `/favicon.ico` fallback. HTML discovery safely applies `<base href>` and tokenizes `rel`/`sizes`; candidate selection can try a later asset when the first is invalid. PNG, JPEG, WebP, GIF, ICO, and safe SVG inputs are inspected with bounded decoders.
+Every request has an inactivity timeout and an absolute timer tied to the shared wall-clock deadline; expiration destroys both request and response streams even while bytes arrive. Every body, including redirects, uses the same byte cap. The whole check shares a budget of 14 fetches, one of them reserved for the sitemap, and bounded concurrency. It only fetches the submitted document, `robots.txt`, one sitemap, the `og:image`, declared icon/manifest candidates, manifest icons, and the conventional `/favicon.ico` fallback. HTML discovery safely applies `<base href>` and tokenizes `rel`/`sizes`; candidate selection can try a later asset when the first is invalid. PNG, JPEG, WebP, GIF, ICO, and safe SVG inputs are inspected with bounded decoders.
 
 The response never includes raw HTML, raw manifest text, request headers, resolved IP addresses, remote preview URLs, or stack traces. Preview images are metadata-free 64 px PNG data URLs rasterized from the exact inspected bytes under a strict encoded-size cap. The browser validates DTO enums, counts, URL schemes, evidence bounds, and the preview scheme before rendering.
 
@@ -444,7 +446,7 @@ Relevant deployment references:
 ### Phase 3 — Validation and automation
 
 - Favicon health score
-- Existing-site favicon checker (complete — `/checker`, `/es/checker`, backed by the internal, browser-only `/api/v1/check` route; requires an external/edge rate-limit configuration before production traffic)
+- Single-page SEO checker with favicon audit (complete — `/checker`, `/es/checker`, backed by the internal, browser-only `/api/v1/check` route; requires an external/edge rate-limit configuration before production traffic)
 - Site-wide SEO and brand-metadata baseline (complete — see README.md's "SEO and site metadata": FavForge's own favicon/icon/manifest/social-preview assets, per-page canonical/hreflang/Open Graph/Twitter metadata, `robots.ts`/`sitemap.ts`, and truthful landing-page JSON-LD; requires `SITE_URL` configured before production launch)
 - Safe remote URL inspection
 - Additional framework-specific output only if measured installation failures justify it

@@ -31,6 +31,8 @@ export type FetchedResource = {
   status: number;
   contentType: string | null;
   body: Buffer;
+  /** Raw X-Robots-Tag header, evaluated server-side and never forwarded to the client report. */
+  robotsTag: string | null;
   /** Internal use only (redirect following); never forwarded to the client report. */
   location: string | null;
 };
@@ -117,6 +119,8 @@ function performRequest(url: URL, deadlineAt: number): Promise<FetchedResource> 
         const status = res.statusCode ?? 0;
         const contentType = res.headers["content-type"] ?? null;
         const location = typeof res.headers["location"] === "string" ? res.headers["location"] : null;
+        const robotsHeader = res.headers["x-robots-tag"];
+        const robotsTag = Array.isArray(robotsHeader) ? robotsHeader.join(", ") : robotsHeader ?? null;
         const chunks: Buffer[] = [];
         let total = 0;
         const isRedirect = status >= 300 && status < 400 && location !== null;
@@ -131,7 +135,7 @@ function performRequest(url: URL, deadlineAt: number): Promise<FetchedResource> 
           if (!isRedirect) chunks.push(chunk);
         });
         res.on("end", () => {
-          finish({ finalUrl: url, status, contentType, body: isRedirect ? Buffer.alloc(0) : Buffer.concat(chunks), location });
+          finish({ finalUrl: url, status, contentType, body: isRedirect ? Buffer.alloc(0) : Buffer.concat(chunks), robotsTag, location });
         });
         res.on("error", () => {
           fail(new CheckerFetchError("unreachable", "The response stream failed."));

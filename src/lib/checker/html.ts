@@ -1,5 +1,4 @@
-import { parse } from "node-html-parser";
-import { MAX_HTML_BYTES } from "./limits";
+import { parseHtml } from "./parse-html";
 
 /**
  * Conservative, bounded HTML `<link>` discovery.
@@ -27,15 +26,9 @@ export type HtmlDiscovery = {
 const RELEVANT_RELS = new Set(["icon", "apple-touch-icon", "apple-touch-icon-precomposed", "manifest"]);
 
 export function discoverFromHtml(htmlBuffer: Buffer): HtmlDiscovery {
-  const bounded = htmlBuffer.subarray(0, MAX_HTML_BYTES).toString("utf8");
-
   let root;
   try {
-    root = parse(bounded, {
-      lowerCaseTagName: true,
-      comment: false,
-      voidTag: { closingSlash: true },
-    });
+    ({ root } = parseHtml(htmlBuffer));
   } catch {
     return { title: null, baseHref: null, links: [] };
   }

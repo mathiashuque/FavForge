@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ApiError, apiErrorResponse } from "@/lib/api/response";
-import { runFaviconCheck } from "@/lib/checker/check";
+import { runSiteCheck } from "@/lib/checker/check";
 import type { CheckReport } from "@/lib/checker/report";
 import { emitMetric } from "@/lib/observability/metrics";
 
@@ -33,10 +33,11 @@ export async function POST(request: NextRequest) {
       throw new ApiError(400, "INVALID_URL", 'The request body must include a "url" string field.');
     }
 
-    const report: CheckReport = await runFaviconCheck((body as { url: string }).url);
+    const report: CheckReport = await runSiteCheck((body as { url: string }).url);
     emitMetric("checker.completed", {
       durationMs: Date.now() - startedAt,
-      status: report.summary.status,
+      score: report.score.value,
+      band: report.score.band,
       passCount: report.summary.passCount,
       warningCount: report.summary.warningCount,
       failCount: report.summary.failCount,

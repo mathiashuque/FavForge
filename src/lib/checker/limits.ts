@@ -1,5 +1,5 @@
 /**
- * Central bounded constants for the favicon checker. Every remote-fetch, parsing, and
+ * Central bounded constants for the SEO checker. Every remote-fetch, parsing, and
  * orchestration module in `src/lib/checker` imports its limits from here so the bounds are
  * defined once, are easy to audit, and are covered by unit tests.
  */
@@ -22,8 +22,14 @@ export const MAX_HTML_BYTES = 1 * 1024 * 1024;
 /** Maximum bytes read while parsing a web app manifest. */
 export const MAX_MANIFEST_BYTES = 256 * 1024;
 
-/** Maximum number of distinct asset URLs the checker will fetch for a single check. */
-export const MAX_ASSET_FETCHES = 10;
+/** Maximum bytes parsed from robots.txt, matching Google's documented limit. */
+export const MAX_ROBOTS_BYTES = 500 * 1024;
+
+/** Maximum number of distinct URLs, including the page itself, fetched for a single check. */
+export const MAX_ASSET_FETCHES = 14;
+
+/** Fetches kept free for the sitemap, whose URL is known only after robots.txt is read. */
+export const SITEMAP_FETCH_RESERVE = 1;
 
 /** Maximum decoded pixel count accepted when inspecting a fetched raster image (decode-bomb guard). */
 export const MAX_DECODED_PIXELS = 20_000_000;
@@ -42,4 +48,11 @@ export const PREVIEW_SIZE_PX = 64;
 export const MAX_PREVIEW_BYTES = 32 * 1024;
 
 /** User-Agent sent with outbound checker requests; identifies the bounded, non-crawling nature of the tool. */
-export const CHECKER_USER_AGENT = "FavForgeChecker/1 (+favicon audit; not a general crawler)";
+export const CHECKER_USER_AGENT = "FavForgeChecker/1 (+SEO audit; not a general crawler)";
+
+/** Below this word count a page has almost no readable text; at the second bound it has enough. */
+export const MIN_TEXT_WORDS = 50;
+export const GOOD_TEXT_WORDS = 200;
+
+/** Maximum start tags parsed from a page. Bounds parser time on deeply nested documents. */
+export const MAX_HTML_TAGS = 15_000;

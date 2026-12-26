@@ -51,4 +51,13 @@ describe("fetchPublicResource", () => {
     expect(Date.now() - started).toBeLessThan(500);
     await vi.waitFor(() => expect(socketClosed).toBe(true));
   });
+
+  it("captures the X-Robots-Tag header", async () => {
+    const url = await listen((req, res) => {
+      if (req.url === "/blocked") res.setHeader("X-Robots-Tag", "noindex");
+      res.end("ok");
+    });
+    expect((await fetchPublicResource(new URL("/blocked", url), Date.now() + 2_000)).robotsTag).toBe("noindex");
+    expect((await fetchPublicResource(url, Date.now() + 2_000)).robotsTag).toBeNull();
+  });
 });
