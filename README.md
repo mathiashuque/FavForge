@@ -2,14 +2,14 @@
 
 FavForge is a bilingual (English/Spanish) favicon workspace: upload one source image, customize it across every platform role, preview the result live, and export a complete, framework-ready favicon package.
 
-**Live routes:** `/` and `/generator` (English) · `/es` and `/es/generator` (Spanish) · `/checker` and `/es/checker` (favicon health audit for any public site)
+**Live routes:** `/` and `/generator` (English) · `/es` and `/es/generator` (Spanish) · `/checker` and `/es/checker` (1–10 SEO score for any public page, favicon included)
 
 ## Highlights
 
 - **Platform-aware editor** — independent scale/padding/background controls for the regular browser icon, an optional dark-theme icon, the Apple Touch icon, and the Android web-app-manifest icon, each with its own live preview (browser tab, search result, iOS home screen, Android maskable safe area).
 - **Server-side generation** — a Next.js route handler validates uploads and settings, rasterizes and composites every icon variant with `sharp`, and assembles a universal web-root package (`favicon.ico`, PNGs, `site.webmanifest`) plus install instructions.
 - **Private, expiring downloads** — generated files are uploaded to a private Vercel Blob store and served back as one-hour signed URLs; nothing is ever written to public storage or kept longer than necessary.
-- **Favicon checker** — point it at any public URL and get a stateless, evidence-based report on favicon/Apple Touch/manifest correctness, with an SSRF-hardened fetch boundary (DNS-pinned, public-IP-only, bounded redirects and byte caps).
+- **SEO checker** — point it at any public page and get a 1–10 score with prioritized fixes across indexing, title and description, content, social sharing, technical basics, and favicon/Apple Touch/manifest correctness. It is stateless and rule-based, covers on-page and technical SEO only (not speed, backlinks, or rankings), and uses an SSRF-hardened fetch boundary (DNS-pinned, public-IP-only, bounded redirects and byte caps).
 - **Full i18n routing** — canonical unprefixed English + `/es` Spanish routes, reciprocal hreflang alternates, and language switching that preserves the current surface.
 - **Accessible by default** — keyboard-operable drag-and-drop, visible focus states, reduced-motion-safe transitions, and semantic form controls throughout.
 

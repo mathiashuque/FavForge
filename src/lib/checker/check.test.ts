@@ -138,6 +138,9 @@ describe("full SEO report", () => {
     ["a blocking robots.txt", { "/robots.txt": { body: "User-agent: *\nDisallow: /page" } }, "robots-blocked"],
     ["a broken og:image", {}, "og-image-broken"],
     ["an og:image that is not an image", { "/og.png": { body: "<html></html>" } }, "og-image-broken"],
+    ["a sitemap that refuses automated requests", { "/robots.txt": { body: "Sitemap: /custom.xml" }, "/custom.xml": { status: 403 } }, "sitemap-unverified"],
+    ["an og:image that refuses automated requests", { "/og.png": { status: 403 } }, "og-image-unverified"],
+    ["a forbidden robots.txt sets no rules", { "/robots.txt": { status: 403 } }, "robots-ok"],
     ["an og:image timeout", { "/og.png": { throws: new ApiError(504, "FETCH_TIMEOUT", "slow") } }, "og-image-unverified"],
   ])("%s", async (_name, routes, id) => {
     expect(await findingIds(routes)).toContain(id);

@@ -50,6 +50,11 @@ describe("scoreFindings", () => {
     expect(report).toMatchObject({ value: 8.4, band: "good" });
   });
 
+  it("keeps 10 for pages with nothing left to fix", () => {
+    const icons = [...favicon("pass"), ...Array.from({ length: 5 }, (_, i): Finding => ({ id: `m${i}`, category: "manifest", severity: i ? "pass" : "warning", messageKey: "x" }))];
+    expect(score(goodEvidence, icons)).toMatchObject({ value: 9.9, topFixes: ["m0"] });
+  });
+
   it("scores a site without any favicon", () => {
     const icons = favicon("warning").concat({ id: "svg-not-declared", category: "classic", severity: "info", messageKey: "x" });
     expect(earned(score(goodEvidence, icons), "favicon")).toBeCloseTo(0.25);

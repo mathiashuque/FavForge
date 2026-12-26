@@ -178,13 +178,15 @@ export type Dictionary = {
     };
     whatWeCheck: {
       heading: string;
-      items: [CapabilityItem, CapabilityItem, CapabilityItem, CapabilityItem];
+      items: [CapabilityItem, CapabilityItem, CapabilityItem, CapabilityItem, CapabilityItem, CapabilityItem];
     };
     pendingAnnouncement: string;
     errors: {
       INVALID_URL: string;
       BLOCKED_DESTINATION: string;
       UNREACHABLE_TARGET: string;
+      TARGET_ERROR_STATUS: string;
+      NOT_HTML: string;
       FETCH_TIMEOUT: string;
       RESPONSE_TOO_LARGE: string;
       RATE_LIMITED: string;
@@ -193,12 +195,21 @@ export type Dictionary = {
       invalidResponse: string;
     };
     result: {
-      summaryHeading: { perfect: string; "needs-attention": string; incomplete: string };
-      summaryDescription: { perfect: string; "needs-attention": string; incomplete: string };
+      outOfTen: string;
+      sectionPoints: string;
+      notScored: string;
+      band: { good: string; fair: string; poor: string };
+      bandDescription: { good: string; fair: string; poor: string };
+      blockedNotice: string;
+      contentNotScoredNotice: string;
+      limitsNote: string;
+      fixFirst: string;
+      generatorLink: string;
       checkAnother: string;
       showDetails: string;
       showLess: string;
-      categories: { classic: string; search: string; apple: string; manifest: string };
+      sections: { indexing: string; metadata: string; content: string; social: string; technical: string; favicon: string };
+      faviconGroups: { classic: string; search: string; apple: string; manifest: string };
       severity: { pass: string; warning: string; fail: string; info: string };
       findings: Record<string, string>;
       previews: { heading: string; browser: string; search: string; ios: string; android: string; noPreview: string; disclaimer: string };
@@ -425,46 +436,56 @@ const dictionaries: Record<Locale, Dictionary> = {
     },
     checker: {
       metadata: {
-        title: "FavForge — Favicon checker",
-        description: "Enter your website's URL and get an evidence-based report on your favicon files, search readiness, Apple Touch icon, and web app manifest.",
+        title: "FavForge — SEO checker",
+        description: "Get an SEO score from 1 to 10 for any public page, with clear fixes for indexing, content, social sharing, technical basics, and favicon.",
       },
-      eyebrow: "Favicon checker",
-      title: "Is your favicon actually working?",
-      description: "Enter a public website URL and FavForge will fetch its page, favicon files, and manifest to report exactly what's declared, reachable, and correctly sized.",
+      eyebrow: "SEO checker",
+      title: "How good is your page's SEO?",
+      description: "Enter a public page URL. FavForge reads that page, rates its SEO from 1 to 10, and shows what to fix first.",
       form: {
         urlLabel: "Website URL",
         urlPlaceholder: "https://example.com",
-        urlHelp: "Enter a public website address. We only check what your page and manifest already declare.",
+        urlHelp: "Enter the exact public page to check. We read only that page and the files it points to.",
         urlInvalid: "Enter a website address starting with https:// or http://.",
-        submit: "Check favicon",
+        submit: "Check SEO",
         submitting: "Checking…",
       },
       whatWeCheck: {
         heading: "What we check",
         items: [
           {
-            title: "Favicon files and formats",
-            description: "Whether an SVG favicon, a 96×96 PNG, and a classic .ico with 16, 32, and 48 pixel frames are declared, reachable, and correctly sized.",
+            title: "Indexing",
+            description: "Whether Google may index the page: noindex, robots.txt, canonical URL, and sitemap.",
           },
           {
-            title: "Search-result readiness",
-            description: "Whether your page links a square icon search engines can plausibly use — this is not a guarantee Google will display it.",
+            title: "Title and description",
+            description: "Whether both exist and have a length that search results can usually show in full.",
           },
           {
-            title: "iOS home screen icon",
-            description: "Whether an apple-touch-icon is declared at 180×180, so your site looks right when added to an iPhone or iPad home screen.",
+            title: "Content and headings",
+            description: "The main heading, heading order, amount of text, image alt text, and internal links.",
           },
           {
-            title: "Android and web app manifest",
-            description: "Whether your manifest is valid and declares 192×192, 512×512, and maskable icons so installed shortcuts render correctly.",
+            title: "Social sharing",
+            description: "Open Graph text, a working share image, and a Twitter card.",
+          },
+          {
+            title: "Technical basics",
+            description: "HTTPS, mobile viewport, page language, and structured data.",
+          },
+          {
+            title: "Favicon",
+            description: "SVG, PNG, and ICO files, search readiness, the iOS icon, and the web app manifest.",
           },
         ],
       },
-      pendingAnnouncement: "Checking the site's favicon setup…",
+      pendingAnnouncement: "Checking the page's SEO…",
       errors: {
         INVALID_URL: "Enter a valid website address starting with https:// or http://.",
         BLOCKED_DESTINATION: "That address can't be checked. Enter a public website URL.",
         UNREACHABLE_TARGET: "The website couldn't be reached. Check the address and try again.",
+        TARGET_ERROR_STATUS: "The page answered with an error, such as 403, 404, or 500, so it can't be scored. Check the address. Some sites also block automated checks.",
+        NOT_HTML: "That address doesn't return a web page. Enter the URL of an HTML page.",
         FETCH_TIMEOUT: "The check took too long and timed out. Try again in a moment.",
         RESPONSE_TOO_LARGE: "One of the site's responses was too large to check.",
         RATE_LIMITED: "Too many checks were requested. Wait a moment and try again.",
@@ -473,20 +494,32 @@ const dictionaries: Record<Locale, Dictionary> = {
         invalidResponse: "Received an unexpected response. Please retry.",
       },
       result: {
-        summaryHeading: {
-          perfect: "Your favicon is perfect!",
-          "needs-attention": "Your favicon needs attention",
-          incomplete: "Your favicon setup is incomplete",
+        outOfTen: "{score} out of 10",
+        sectionPoints: "{earned} of {max} points",
+        notScored: "Not scored",
+        band: { good: "Good", fair: "Fair", poor: "Poor" },
+        bandDescription: {
+          good: "The page covers most on-page SEO basics.",
+          fair: "The basics are partly in place, with clear gaps to fix.",
+          poor: "Important SEO basics are missing or broken.",
         },
-        summaryDescription: {
-          perfect: "Every required check passed with no warnings. Remember: browser, search, and OS behavior can still vary.",
-          "needs-attention": "The required checks passed, but some recommended icons are missing or need fixing.",
-          incomplete: "One or more required favicon files are missing or unreachable.",
-        },
+        blockedNotice: "This page tells Google not to index or crawl it, so its score can't go above 3. If that is intentional, you can ignore this.",
+        contentNotScoredNotice: "This page needs JavaScript to show its content, and this check doesn't run JavaScript. The content section is not part of the score.",
+        limitsNote: "This score covers on-page and technical SEO. It does not measure speed, backlinks or rankings.",
+        fixFirst: "Fix first",
+        generatorLink: "Create a favicon package",
         checkAnother: "Check another site",
         showDetails: "Show details",
         showLess: "Show less",
-        categories: {
+        sections: {
+          indexing: "Can Google index it?",
+          metadata: "Title and description",
+          content: "Content and headings",
+          social: "Social sharing",
+          technical: "Technical basics",
+          favicon: "Favicon",
+        },
+        faviconGroups: {
           classic: "Classic and SVG favicon",
           search: "Search readiness",
           apple: "Apple Touch icon",
@@ -494,6 +527,60 @@ const dictionaries: Record<Locale, Dictionary> = {
         },
         severity: { pass: "Pass", warning: "Warning", fail: "Fail", info: "Info" },
         findings: {
+          noindexOk: "Nothing on the page asks Google to leave it out of search.",
+          noindexPresent: "The page has a noindex rule, so Google leaves it out of search. Remove noindex from the robots meta tag or the X-Robots-Tag header.",
+          robotsOk: "robots.txt lets Googlebot crawl this page.",
+          robotsBlocked: "robots.txt stops Googlebot from crawling this page. Remove or narrow the Disallow rule that matches it.",
+          robotsUnverified: "robots.txt could not be read this time, so it was not scored.",
+          canonicalOk: "The canonical URL points to this page.",
+          canonicalMissing: "The page has no canonical URL. Add a canonical link that points to its preferred address.",
+          canonicalElsewhere: "The canonical URL points to another address, so Google may index that one instead. Change it if this page should appear in search.",
+          canonicalInvalid: "The canonical URL is invalid, or the page has several different ones. Keep one valid canonical link.",
+          sitemapOk: "The site has a sitemap.",
+          sitemapMissing: "No sitemap was found. Publish one at /sitemap.xml or declare its address in robots.txt.",
+          sitemapBroken: "robots.txt declares a sitemap that does not work. Fix its address or publish a valid sitemap there.",
+          sitemapUnverified: "The sitemap could not be checked this time, so it was not scored.",
+          titleOk: "The title has a good length ({length} characters).",
+          titleMissing: "The page has no title. Add a unique title of 15 to 60 characters.",
+          titleShort: "The title has only {length} characters. Describe the page in 15 to 60 characters.",
+          titleLong: "The title has {length} characters and may be cut off in search results. Shorten it to 60 or fewer.",
+          descriptionOk: "The meta description has a good length ({length} characters).",
+          descriptionMissing: "This page has no meta description. Add one of 50 to 160 characters.",
+          descriptionShort: "The meta description has only {length} characters. Expand it to between 50 and 160.",
+          descriptionLong: "The meta description has {length} characters and may be cut off. Shorten it to 160 or fewer.",
+          h1Ok: "The page has one main heading (H1).",
+          h1Missing: "The page has no main heading. Add one H1 that says what the page is about.",
+          h1Multiple: "The page has {count} main headings. Keep one H1 and turn the others into H2.",
+          headingOrderOk: "Headings follow a logical order.",
+          headingOrderSkipped: "Headings skip a level, for example from H1 to H3. Use each level in order.",
+          textOk: "The page has enough readable text ({count} words).",
+          textThin: "The page has little text ({count} words). Aim for at least 200 words that answer what visitors look for.",
+          textVeryThin: "The page has almost no text ({count} words). Add content that explains the page, ideally 200 words or more.",
+          altOk: "Every image has an alt attribute.",
+          altMissing: "{count} of {total} images have no alt attribute. Describe each image, or use an empty alt if it is decorative.",
+          linksOk: "The page links to other pages on the site.",
+          linksMissing: "The page has no links to other pages on the site. Link to related pages so visitors and Google can find them.",
+          clientRendered: "The content appears only after JavaScript runs, so it could not be scored. Render the main content on the server so every search engine can read it.",
+          pageTruncated: "The page is very large, so only its first 1 MB was analyzed. Some results may be incomplete.",
+          ogTextOk: "The page has an Open Graph title and description.",
+          ogTextPartial: "The page has only an Open Graph title or only a description. Add both og:title and og:description.",
+          ogTextMissing: "The page has no Open Graph text. Add og:title and og:description to control how shared links look.",
+          ogImageOk: "The share image works.",
+          ogImageMissing: "The page has no share image. Add an og:image, ideally 1200×630 pixels.",
+          ogImageBroken: "The declared share image does not load as an image. Fix the og:image address.",
+          ogImageUnverified: "The share image could not be checked this time, so it was not scored.",
+          twitterCardOk: "The page declares a Twitter card.",
+          twitterCardMissing: "The page has no Twitter card. Add twitter:card with the value summary_large_image.",
+          httpsOk: "The page uses HTTPS.",
+          httpsMissing: "The page does not use HTTPS. Install a certificate and redirect HTTP to HTTPS.",
+          viewportOk: "The page adapts to mobile screens.",
+          viewportMissing: "The page has no viewport tag, so phones may show it as a tiny desktop page. Add one with width=device-width, initial-scale=1.",
+          viewportNotResponsive: "The viewport tag does not adapt to the screen. Set it to width=device-width, initial-scale=1.",
+          langOk: "The page declares its language.",
+          langMissing: "The page does not declare its language. Add a lang attribute to the html tag, for example lang=\"en\".",
+          structuredDataOk: "The page has structured data.",
+          structuredDataMissing: "The page has no structured data. Add JSON-LD that describes it, such as Article, Product, or Organization.",
+          structuredDataInvalid: "The structured data is not valid JSON, so search engines ignore it. Fix the JSON-LD syntax.",
           svgNotDeclared: "No SVG favicon is declared.",
           svgUnreachable: "The declared SVG favicon could not be reached.",
           svgMalformed: "The declared SVG favicon could not be read safely.",
@@ -765,46 +852,56 @@ const dictionaries: Record<Locale, Dictionary> = {
     },
     checker: {
       metadata: {
-        title: "FavForge — Verificador de favicon",
-        description: "Ingresa la URL de tu sitio web y recibe un informe basado en evidencia sobre tus archivos de favicon, la preparación para búsquedas, el ícono de Apple Touch y el web app manifest.",
+        title: "FavForge — Verificador SEO",
+        description: "Obtén una puntuación SEO del 1 al 10 para cualquier página pública, con correcciones claras de indexación, contenido, redes sociales y favicon.",
       },
-      eyebrow: "Verificador de favicon",
-      title: "¿Tu favicon realmente funciona?",
-      description: "Ingresa la URL pública de un sitio web y FavForge revisará su página, sus archivos de favicon y su manifest para informarte exactamente qué está declarado, es alcanzable y tiene el tamaño correcto.",
+      eyebrow: "Verificador SEO",
+      title: "¿Qué tan bueno es el SEO de tu página?",
+      description: "Ingresa la URL pública de una página. FavForge la lee, califica su SEO del 1 al 10 y te muestra qué corregir primero.",
       form: {
         urlLabel: "URL del sitio web",
         urlPlaceholder: "https://ejemplo.com",
-        urlHelp: "Ingresa una dirección de sitio web pública. Solo revisamos lo que tu página y tu manifest ya declaran.",
+        urlHelp: "Ingresa la página pública exacta que quieres revisar. Solo leemos esa página y los archivos a los que apunta.",
         urlInvalid: "Ingresa una dirección de sitio web que comience con https:// o http://.",
-        submit: "Revisar favicon",
+        submit: "Revisar SEO",
         submitting: "Revisando…",
       },
       whatWeCheck: {
         heading: "Qué revisamos",
         items: [
           {
-            title: "Archivos y formatos de favicon",
-            description: "Si hay un favicon SVG, un PNG de 96×96 y un .ico clásico con fotogramas de 16, 32 y 48 píxeles declarados, alcanzables y con el tamaño correcto.",
+            title: "Indexación",
+            description: "Si Google puede indexar la página: noindex, robots.txt, URL canónica y sitemap.",
           },
           {
-            title: "Preparación para resultados de búsqueda",
-            description: "Si tu página enlaza un ícono cuadrado que los motores de búsqueda podrían usar; esto no garantiza que Google lo muestre.",
+            title: "Título y descripción",
+            description: "Si ambos existen y tienen una longitud que los resultados de búsqueda suelen mostrar completa.",
           },
           {
-            title: "Ícono para la pantalla de inicio de iOS",
-            description: "Si hay un apple-touch-icon declarado de 180×180, para que tu sitio se vea bien al agregarlo a la pantalla de inicio de un iPhone o iPad.",
+            title: "Contenido y encabezados",
+            description: "El encabezado principal, el orden de los encabezados, la cantidad de texto, el texto alternativo de las imágenes y los enlaces internos.",
           },
           {
-            title: "Android y web app manifest",
-            description: "Si tu manifest es válido y declara íconos de 192×192, 512×512 y maskable, para que los accesos directos instalados se vean correctamente.",
+            title: "Redes sociales",
+            description: "Los textos de Open Graph, una imagen para compartir que funcione y una tarjeta de Twitter.",
+          },
+          {
+            title: "Aspectos técnicos",
+            description: "HTTPS, viewport para móviles, idioma de la página y datos estructurados.",
+          },
+          {
+            title: "Favicon",
+            description: "Archivos SVG, PNG e ICO, preparación para búsquedas, ícono de iOS y web app manifest.",
           },
         ],
       },
-      pendingAnnouncement: "Revisando la configuración del favicon del sitio…",
+      pendingAnnouncement: "Revisando el SEO de la página…",
       errors: {
         INVALID_URL: "Ingresa una dirección de sitio web válida que comience con https:// o http://.",
         BLOCKED_DESTINATION: "Esa dirección no se puede revisar. Ingresa la URL de un sitio web público.",
         UNREACHABLE_TARGET: "No se pudo acceder al sitio web. Verifica la dirección e inténtalo de nuevo.",
+        TARGET_ERROR_STATUS: "La página respondió con un error, como 403, 404 o 500, así que no se puede calificar. Verifica la dirección. Algunos sitios también bloquean las revisiones automáticas.",
+        NOT_HTML: "Esa dirección no devuelve una página web. Ingresa la URL de una página HTML.",
         FETCH_TIMEOUT: "La revisión tardó demasiado y se agotó el tiempo. Inténtalo de nuevo en un momento.",
         RESPONSE_TOO_LARGE: "Una de las respuestas del sitio era demasiado grande para revisarla.",
         RATE_LIMITED: "Se solicitaron demasiadas revisiones. Espera un momento e inténtalo de nuevo.",
@@ -813,20 +910,32 @@ const dictionaries: Record<Locale, Dictionary> = {
         invalidResponse: "Se recibió una respuesta inesperada. Vuelve a intentarlo.",
       },
       result: {
-        summaryHeading: {
-          perfect: "¡Tu favicon es perfecto!",
-          "needs-attention": "Tu favicon necesita atención",
-          incomplete: "Tu configuración de favicon está incompleta",
+        outOfTen: "{score} de 10",
+        sectionPoints: "{earned} de {max} puntos",
+        notScored: "Sin calificar",
+        band: { good: "Bueno", fair: "Regular", poor: "Bajo" },
+        bandDescription: {
+          good: "La página cumple con la mayor parte del SEO básico.",
+          fair: "Lo básico está parcialmente cubierto, con puntos claros por corregir.",
+          poor: "Faltan aspectos básicos importantes del SEO o no funcionan.",
         },
-        summaryDescription: {
-          perfect: "Todas las revisiones obligatorias pasaron sin advertencias. Recuerda: el comportamiento del navegador, la búsqueda y el sistema operativo puede variar igualmente.",
-          "needs-attention": "Las revisiones obligatorias pasaron, pero faltan o deben corregirse algunos íconos recomendados.",
-          incomplete: "Falta o no se puede acceder a uno o más archivos de favicon obligatorios.",
-        },
+        blockedNotice: "Esta página le indica a Google que no la indexe o no la rastree, así que su puntuación no puede superar 3. Si es intencional, puedes ignorar este aviso.",
+        contentNotScoredNotice: "Esta página necesita JavaScript para mostrar su contenido y esta revisión no ejecuta JavaScript. La sección de contenido no forma parte de la puntuación.",
+        limitsNote: "Esta puntuación cubre el SEO técnico y de la página. No mide velocidad, enlaces externos ni posiciones.",
+        fixFirst: "Corrige primero",
+        generatorLink: "Crear un paquete de favicon",
         checkAnother: "Revisar otro sitio",
         showDetails: "Mostrar detalles",
         showLess: "Mostrar menos",
-        categories: {
+        sections: {
+          indexing: "¿Puede indexarla Google?",
+          metadata: "Título y descripción",
+          content: "Contenido y encabezados",
+          social: "Redes sociales",
+          technical: "Aspectos técnicos",
+          favicon: "Favicon",
+        },
+        faviconGroups: {
           classic: "Favicon clásico y SVG",
           search: "Preparación para búsquedas",
           apple: "Ícono de Apple Touch",
@@ -834,6 +943,60 @@ const dictionaries: Record<Locale, Dictionary> = {
         },
         severity: { pass: "Correcto", warning: "Advertencia", fail: "Error", info: "Info" },
         findings: {
+          noindexOk: "Nada en la página le pide a Google que la excluya de las búsquedas.",
+          noindexPresent: "La página tiene una regla noindex, así que Google la excluye de las búsquedas. Quita noindex de la etiqueta meta robots o del encabezado X-Robots-Tag.",
+          robotsOk: "robots.txt permite que Googlebot rastree esta página.",
+          robotsBlocked: "robots.txt impide que Googlebot rastree esta página. Quita o limita la regla Disallow que coincide con ella.",
+          robotsUnverified: "No se pudo leer robots.txt esta vez, así que no se calificó.",
+          canonicalOk: "La URL canónica apunta a esta página.",
+          canonicalMissing: "La página no tiene URL canónica. Agrega un enlace canónico que apunte a su dirección preferida.",
+          canonicalElsewhere: "La URL canónica apunta a otra dirección, así que Google podría indexar esa en su lugar. Cámbiala si esta página debe aparecer en las búsquedas.",
+          canonicalInvalid: "La URL canónica no es válida o la página tiene varias distintas. Deja un solo enlace canónico válido.",
+          sitemapOk: "El sitio tiene un sitemap.",
+          sitemapMissing: "No se encontró un sitemap. Publica uno en /sitemap.xml o declara su dirección en robots.txt.",
+          sitemapBroken: "robots.txt declara un sitemap que no funciona. Corrige su dirección o publica allí un sitemap válido.",
+          sitemapUnverified: "No se pudo revisar el sitemap esta vez, así que no se calificó.",
+          titleOk: "El título tiene una buena longitud ({length} caracteres).",
+          titleMissing: "La página no tiene título. Agrega un título único de 15 a 60 caracteres.",
+          titleShort: "El título tiene solo {length} caracteres. Describe la página en 15 a 60 caracteres.",
+          titleLong: "El título tiene {length} caracteres y podría cortarse en los resultados de búsqueda. Redúcelo a 60 o menos.",
+          descriptionOk: "La meta descripción tiene una buena longitud ({length} caracteres).",
+          descriptionMissing: "Esta página no tiene meta descripción. Agrega una de 50 a 160 caracteres.",
+          descriptionShort: "La meta descripción tiene solo {length} caracteres. Amplíala hasta tener entre 50 y 160.",
+          descriptionLong: "La meta descripción tiene {length} caracteres y podría cortarse. Redúcela a 160 o menos.",
+          h1Ok: "La página tiene un encabezado principal (H1).",
+          h1Missing: "La página no tiene encabezado principal. Agrega un H1 que diga de qué trata la página.",
+          h1Multiple: "La página tiene {count} encabezados principales. Deja un H1 y convierte los demás en H2.",
+          headingOrderOk: "Los encabezados siguen un orden lógico.",
+          headingOrderSkipped: "Los encabezados saltan un nivel, por ejemplo de H1 a H3. Usa cada nivel en orden.",
+          textOk: "La página tiene suficiente texto legible ({count} palabras).",
+          textThin: "La página tiene poco texto ({count} palabras). Apunta a 200 palabras o más que respondan a lo que buscan tus visitantes.",
+          textVeryThin: "La página casi no tiene texto ({count} palabras). Agrega contenido que la explique, idealmente 200 palabras o más.",
+          altOk: "Todas las imágenes tienen un atributo alt.",
+          altMissing: "{count} de {total} imágenes no tienen atributo alt. Describe cada imagen o usa un alt vacío si es decorativa.",
+          linksOk: "La página enlaza a otras páginas del sitio.",
+          linksMissing: "La página no enlaza a otras páginas del sitio. Enlaza páginas relacionadas para que los visitantes y Google las encuentren.",
+          clientRendered: "El contenido aparece solo después de ejecutar JavaScript, así que no se pudo calificar. Genera el contenido principal en el servidor para que todos los buscadores puedan leerlo.",
+          pageTruncated: "La página es muy grande, así que solo se analizó su primer 1 MB. Algunos resultados pueden estar incompletos.",
+          ogTextOk: "La página tiene título y descripción de Open Graph.",
+          ogTextPartial: "La página tiene solo el título o solo la descripción de Open Graph. Agrega og:title y og:description.",
+          ogTextMissing: "La página no tiene textos de Open Graph. Agrega og:title y og:description para controlar cómo se ven los enlaces compartidos.",
+          ogImageOk: "La imagen para compartir funciona.",
+          ogImageMissing: "La página no tiene imagen para compartir. Agrega una og:image, idealmente de 1200×630 píxeles.",
+          ogImageBroken: "La imagen para compartir declarada no carga como imagen. Corrige la dirección de og:image.",
+          ogImageUnverified: "No se pudo revisar la imagen para compartir esta vez, así que no se calificó.",
+          twitterCardOk: "La página declara una tarjeta de Twitter.",
+          twitterCardMissing: "La página no tiene tarjeta de Twitter. Agrega twitter:card con el valor summary_large_image.",
+          httpsOk: "La página usa HTTPS.",
+          httpsMissing: "La página no usa HTTPS. Instala un certificado y redirige HTTP a HTTPS.",
+          viewportOk: "La página se adapta a pantallas móviles.",
+          viewportMissing: "La página no tiene etiqueta viewport, así que los teléfonos podrían mostrarla como una página de escritorio diminuta. Agrega una con width=device-width, initial-scale=1.",
+          viewportNotResponsive: "La etiqueta viewport no se adapta a la pantalla. Configúrala con width=device-width, initial-scale=1.",
+          langOk: "La página declara su idioma.",
+          langMissing: "La página no declara su idioma. Agrega un atributo lang a la etiqueta html, por ejemplo lang=\"es\".",
+          structuredDataOk: "La página tiene datos estructurados.",
+          structuredDataMissing: "La página no tiene datos estructurados. Agrega JSON-LD que la describa, como Article, Product u Organization.",
+          structuredDataInvalid: "Los datos estructurados no son JSON válido, así que los buscadores los ignoran. Corrige la sintaxis del JSON-LD.",
           svgNotDeclared: "No se declaró ningún favicon SVG.",
           svgUnreachable: "No se pudo acceder al favicon SVG declarado.",
           svgMalformed: "El favicon SVG declarado no se pudo leer de forma segura.",

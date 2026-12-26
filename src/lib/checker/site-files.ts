@@ -16,6 +16,11 @@ function isInconclusive(status: number): boolean {
   return status === 429 || status >= 500;
 }
 
+/** Sites often refuse automated requests for files that search engines can read. */
+function isRefused(status: number): boolean {
+  return status === 401 || status === 403;
+}
+
 function isSuccess(status: number): boolean {
   return status >= 200 && status < 300;
 }
@@ -31,7 +36,7 @@ async function checkSitemap(url: URL | null, declared: boolean, fetcher: Fetcher
   // Real sitemaps can be far larger than the response cap, so hitting it proves the file exists.
   if (!outcome.ok) return outcome.code === "RESPONSE_TOO_LARGE" ? "found" : "unverified";
   const { status, body } = outcome.resource;
-  if (isInconclusive(status)) return "unverified";
+  if (isInconclusive(status) || isRefused(status)) return "unverified";
   return isSuccess(status) && looksLikeSitemap(body) ? "found" : absent;
 }
 
@@ -64,7 +69,7 @@ export async function checkOgImage(facts: PageFacts, fetcher: Fetcher): Promise<
   const outcome = await fetcher(url);
   if (!outcome.ok) return "unverified";
   const { status, contentType, body } = outcome.resource;
-  if (isInconclusive(status)) return "unverified";
+  if (isInconclusive(status) || isRefused(status)) return "unverified";
   if (!isSuccess(status)) return "broken";
   const image = await inspectRemoteImage(body);
   // Valid formats that the inspector does not decode, such as AVIF, still count by content type.

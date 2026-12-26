@@ -52,7 +52,9 @@ export function scoreFindings(findings: Finding[]): ScoreReport {
   const total = weight > 0 ? (10 * scored.reduce((sum, s) => sum + s.earned, 0)) / weight : 0;
 
   const blocked = findings.some((f) => BLOCKING_IDS.has(f.id));
-  const rounded = Math.round(total * 10) / 10;
+  const lostAny = findings.some((f) => lostPoints(f) > 0);
+  // A perfect 10 is reserved for pages with nothing left to fix.
+  const rounded = Math.min(Math.round(total * 10) / 10, lostAny ? 9.9 : 10);
   const value = Math.max(MIN_SCORE, blocked ? Math.min(rounded, BLOCKED_SCORE_CAP) : rounded);
 
   const topFixes = findings
