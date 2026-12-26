@@ -46,3 +46,7 @@ export const MAX_PREVIEW_BYTES = 32 * 1024;
 
 /** User-Agent sent with outbound checker requests; identifies the bounded, non-crawling nature of the tool. */
 export const CHECKER_USER_AGENT = "FavForgeChecker/1 (+favicon audit; not a general crawler)";
+
+/** Below this word count a page has almost no readable text; at the second bound it has enough. */
+export const MIN_TEXT_WORDS = 50;
+export const GOOD_TEXT_WORDS = 200;
