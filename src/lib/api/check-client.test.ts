@@ -2,13 +2,28 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkSite } from "./check-client";
 
 const validReport = {
-  version: 1,
+  version: 2,
   requestedUrl: "https://example.com",
   finalUrl: "https://example.com/",
   origin: "https://example.com",
   title: "Example",
+  score: {
+    value: 7.4,
+    band: "good",
+    blocked: false,
+    contentNotScored: true,
+    sections: [
+      { id: "indexing", earned: 3, max: 3 },
+      { id: "metadata", earned: 1, max: 2 },
+      { id: "content", earned: null, max: 2 },
+      { id: "social", earned: 0.5, max: 1 },
+      { id: "technical", earned: 0.8, max: 1 },
+      { id: "favicon", earned: 0.7, max: 1 },
+    ],
+    topFixes: ["svg-ok"],
+  },
   findings: [{ id: "svg-ok", category: "classic", severity: "pass", messageKey: "svgOk" }],
-  summary: { status: "perfect", passCount: 1, warningCount: 0, failCount: 0, infoCount: 0 },
+  summary: { passCount: 1, warningCount: 0, failCount: 0, infoCount: 0 },
   previews: { browser: null, search: null, ios: null, android: null },
 };
 
@@ -46,6 +61,20 @@ describe("checkSite", () => {
     expect(await checkSite("https://example.com")).toEqual({ status: "invalid-success-response" });
 
     mockFetch({ json: async () => ({ ...validReport, previews: { ...validReport.previews, browser: { url: "https://example.com/favicon.png", kind: "raster" } } }) });
+    expect(await checkSite("https://example.com")).toEqual({ status: "invalid-success-response" });
+  });
+
+  it.each([
+    ["an old report version", { version: 1 }],
+    ["a score above 10", { score: { ...validReport.score, value: 11 } }],
+    ["an unknown band", { score: { ...validReport.score, band: "great" } }],
+    ["an unknown section", { score: { ...validReport.score, sections: [{ id: "speed", earned: 1, max: 1 }, ...validReport.score.sections.slice(1)] } }],
+    ["a missing section", { score: { ...validReport.score, sections: validReport.score.sections.slice(1) } }],
+    ["a section above its maximum", { score: { ...validReport.score, sections: [{ id: "indexing", earned: 4, max: 3 }, ...validReport.score.sections.slice(1)] } }],
+    ["a fix for an unknown finding", { score: { ...validReport.score, topFixes: ["nope"] } }],
+    ["no score", { score: undefined }],
+  ])("rejects %s", async (_name, change) => {
+    mockFetch({ json: async () => ({ ...validReport, ...change }) });
     expect(await checkSite("https://example.com")).toEqual({ status: "invalid-success-response" });
   });
 
