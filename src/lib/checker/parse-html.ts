@@ -18,7 +18,7 @@ function tagLimitIndex(text: string): number {
  */
 export function parseHtml(html: Buffer): { root: HTMLElement; truncated: boolean } {
   // The parser keeps the doctype as text, which would count as words.
-  const source = html.subarray(0, MAX_HTML_BYTES).toString("utf8").replace(/<!doctype[^>]*>/i, "");
+  const source = html.subarray(0, MAX_HTML_BYTES).toString("utf8").replace(/<!doctype[^<>]*>/i, "");
   const end = tagLimitIndex(source);
   const root = parse(source.slice(0, end), { lowerCaseTagName: true, comment: false, voidTag: { closingSlash: true } });
   return { root, truncated: html.length > MAX_HTML_BYTES || end < source.length };

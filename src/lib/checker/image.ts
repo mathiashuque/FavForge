@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { isSafeSvgSource } from "@/lib/image/inspect";
+import { isSafeSvgSource, looksLikeSvg } from "@/lib/image/inspect";
 import { MAX_DECODED_PIXELS, MAX_IMAGE_DIMENSION, MAX_PREVIEW_BYTES, PREVIEW_SIZE_PX } from "./limits";
 
 export type InspectedRemoteImage =
@@ -13,11 +13,6 @@ const GIF_SIGNATURE_87 = Buffer.from("GIF87a", "ascii");
 const GIF_SIGNATURE_89 = Buffer.from("GIF89a", "ascii");
 const RIFF_SIGNATURE = Buffer.from("RIFF", "ascii");
 const WEBP_SIGNATURE = Buffer.from("WEBP", "ascii");
-const SVG_START = /^\s*(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i;
-
-function looksLikeSvg(buffer: Buffer): boolean {
-  return SVG_START.test(buffer.subarray(0, 2048).toString("utf8"));
-}
 
 function detectSignature(buffer: Buffer): "png" | "jpeg" | "webp" | "gif" | "svg" | "unknown" {
   if (buffer.length >= 8 && buffer.subarray(0, 8).equals(PNG_SIGNATURE)) return "png";
