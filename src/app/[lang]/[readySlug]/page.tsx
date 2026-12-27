@@ -48,7 +48,7 @@ export default async function Page({ params, searchParams }: PageProps) {
     <>
       <Header locale={locale} surface="ready" dictionary={dictionary.navigation} query={queryString} />
       <main id="main">
-        <Container className="py-10">
+        <Container className="py-10 sm:py-14">
           <ReadyWorkspace locale={locale} resultId={query.result} dictionary={dictionary} />
         </Container>
       </main>

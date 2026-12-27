@@ -1,4 +1,6 @@
-import { Geist, Geist_Mono } from "next/font/google";
+import { Funnel_Display, Funnel_Sans, Geist_Mono } from "next/font/google";
 
-export const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-export const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+export const displayFont = Funnel_Display({ variable: "--font-funnel-display", subsets: ["latin"] });
+export const sansFont = Funnel_Sans({ variable: "--font-funnel-sans", subsets: ["latin"] });
+/** Code, file names, and URLs only. */
+export const monoFont = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });

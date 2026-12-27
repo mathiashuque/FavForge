@@ -1,44 +1,19 @@
 import Link from "next/link";
-import { Header } from "@/components/layout/Header";
+import { CapabilityArt } from "@/components/landing/CapabilityArt";
+import { CheckerExample } from "@/components/landing/CheckerExample";
+import { CheckerTeaser } from "@/components/landing/CheckerTeaser";
+import { PixelHero } from "@/components/landing/PixelHero";
 import { Container } from "@/components/layout/Container";
+import { Header } from "@/components/layout/Header";
 import { Reveal, RevealItem } from "@/components/motion/Reveal";
-import { FlowVisual } from "@/components/landing/FlowVisual";
+import { buttonClass } from "@/components/ui/button";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { generatorPath } from "@/lib/i18n/routes";
 
-const CAPABILITY_ICONS = [
-  // Preview across contexts
-  <svg key="preview" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5">
-    <rect x="3" y="4" width="18" height="16" rx="2" />
-    <path d="M3 9h18" />
-  </svg>,
-  // Customize scale/padding/background/transparency
-  <svg key="customize" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5">
-    <path d="M4 20v-6M4 10V4M12 20v-9M12 7V4M20 20v-4M20 12V4" />
-    <circle cx="4" cy="12" r="2" />
-    <circle cx="12" cy="9" r="2" />
-    <circle cx="20" cy="14" r="2" />
-  </svg>,
-  // Generate a downloadable package
-  <svg key="generate" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5">
-    <path d="M21 8l-9-5-9 5 9 5 9-5z" />
-    <path d="M3 8v8l9 5 9-5V8" />
-    <path d="M12 13v8" />
-  </svg>,
-];
-
 type LandingPageProps = { locale: Locale; dictionary: Dictionary };
 
-/** Decorative section rhythm marker (index numeral + rule); purely visual, never announced to assistive tech. */
-function SectionMarker({ index, className = "" }: { index: string; className?: string }) {
-  return (
-    <div aria-hidden="true" className={`flex w-fit items-center gap-3 text-zinc-400 ${className}`}>
-      <span className="font-mono text-xs font-semibold tracking-[0.16em]">{index}</span>
-      <span className="h-px w-8 bg-zinc-300" />
-    </div>
-  );
-}
+const headingClass = "text-3xl font-semibold tracking-tight text-ink sm:text-4xl";
 
 export function LandingPage({ locale, dictionary }: LandingPageProps) {
   const { landing } = dictionary;
@@ -48,134 +23,95 @@ export function LandingPage({ locale, dictionary }: LandingPageProps) {
     <>
       <Header locale={locale} surface="landing" dictionary={dictionary.navigation} />
       <main id="main">
-        <Container className="pt-14 pb-16 sm:pt-20 sm:pb-24">
-          <section className="grid items-center gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
+        <Container className="pt-12 pb-24 sm:pt-20 sm:pb-32">
+          <section className="grid items-center gap-14 lg:grid-cols-[1.15fr_0.85fr] lg:gap-20">
             <div>
-              <Reveal staggerChildren={0.08}>
-                <RevealItem>
-                  <span className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-3 py-1 font-mono text-xs font-semibold tracking-[0.16em] text-orange-700 uppercase">
-                    <span aria-hidden="true" className="size-1.5 rounded-full bg-orange-600" />
-                    {landing.hero.eyebrow}
-                  </span>
-                </RevealItem>
-                <RevealItem className="mt-4">
-                  <h1 className="text-4xl font-semibold tracking-[-0.04em] text-zinc-950 sm:text-5xl lg:text-[3.4rem] lg:leading-[1.05]">
-                    {landing.hero.title}
-                  </h1>
-                </RevealItem>
-                <RevealItem className="mt-4">
-                  <p className="max-w-xl text-base leading-7 text-zinc-600 sm:text-lg">{landing.hero.description}</p>
-                </RevealItem>
-              </Reveal>
-              <Reveal delay={0.34}>
-                <div className="mt-8 flex flex-wrap items-center gap-4">
-                  <Link
-                    href={generatorHref}
-                    className="rounded-lg bg-zinc-950 px-5 py-3 text-sm font-semibold text-white shadow-sm outline-none transition-colors hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2"
-                  >
-                    {landing.hero.primaryCta}
-                  </Link>
-                  <a
-                    href="#package"
-                    className="rounded-lg px-3 py-3 text-sm font-medium text-zinc-700 outline-none transition-colors hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-900"
-                  >
-                    {landing.hero.secondaryCta}
-                  </a>
-                </div>
-              </Reveal>
+              <h1 className="text-[2.6rem] leading-[1.05] font-semibold tracking-[-0.03em] text-ink sm:text-6xl">{landing.hero.title}</h1>
+              <p className="mt-6 max-w-xl text-lg leading-8 text-muted">{landing.hero.description}</p>
+              <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
+                <Link href={generatorHref} className={buttonClass("primary", "lg")}>
+                  {landing.hero.primaryCta}
+                </Link>
+                <a href="#package" className="font-medium text-ink underline decoration-edge underline-offset-4 transition-colors hover:decoration-ember">
+                  {landing.hero.secondaryCta}
+                </a>
+              </div>
+              <p className="mt-6">
+                <a href="#check" className="text-muted underline decoration-line underline-offset-4 transition-colors hover:text-ink hover:decoration-ember">
+                  {landing.hero.checkerLink}
+                </a>
+              </p>
             </div>
-            <Reveal delay={0.44} staggerChildren={0.12}>
-              <FlowVisual />
+            <PixelHero siteTitle={dictionary.previews.siteTitle} />
+          </section>
+        </Container>
+
+        <Container className="pb-24 sm:pb-32">
+          <section id="features" aria-labelledby="features-heading" className="scroll-mt-20">
+            <Reveal mode="onView">
+              <h2 id="features-heading" className={headingClass}>
+                {landing.capabilities.heading}
+              </h2>
             </Reveal>
+            <ul className="mt-10 grid gap-x-8 gap-y-12 md:grid-cols-3">
+              {landing.capabilities.items.map((item, index) => (
+                <li key={item.title}>
+                  <CapabilityArt index={index} />
+                  <h3 className="mt-5 text-lg font-semibold text-ink">{item.title}</h3>
+                  <p className="mt-2 leading-7 text-muted">{item.description}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </Container>
+
+        <Container className="pb-24 sm:pb-32">
+          <section id="package" aria-labelledby="package-heading" className="grid scroll-mt-20 gap-10 lg:grid-cols-2 lg:gap-20">
+            <Reveal mode="onView">
+              <h2 id="package-heading" className={headingClass}>
+                {landing.package.heading}
+              </h2>
+              <p className="mt-5 max-w-lg text-lg leading-8 text-muted">{landing.package.description}</p>
+              <Link href={generatorHref} className={`mt-7 ${buttonClass("secondary")}`}>
+                {landing.package.cta}
+              </Link>
+            </Reveal>
+            <Reveal mode="onView" staggerChildren={0.12}>
+              <ul className="border-t border-line">
+                {landing.package.files.map((file) => (
+                  <RevealItem as="li" key={file} className="flex items-center gap-4 border-b border-line py-4 text-lg text-ink">
+                    <span aria-hidden="true" className="size-2.5 shrink-0 bg-ember" />
+                    <span>{file}</span>
+                  </RevealItem>
+                ))}
+              </ul>
+            </Reveal>
+          </section>
+        </Container>
+
+        <Container className="pb-24 sm:pb-32">
+          <section id="check" aria-labelledby="check-heading" className="grid scroll-mt-24 items-center gap-12 lg:grid-cols-2 lg:gap-20">
+            <div>
+              <h2 id="check-heading" className={headingClass}>
+                {landing.checker.heading}
+              </h2>
+              <p className="mt-5 mb-8 max-w-lg text-lg leading-8 text-muted">{landing.checker.description}</p>
+              <CheckerTeaser locale={locale} dictionary={dictionary.checker.form} />
+            </div>
+            <CheckerExample label={landing.checker.example} areas={dictionary.checker.whatWeCheck.items.map((item) => item.title)} />
           </section>
         </Container>
 
         <Container className="pb-16 sm:pb-24">
           <Reveal mode="onView">
-            <section id="features" aria-labelledby="features-heading" className="scroll-mt-20 border-t border-zinc-200 pt-12 sm:pt-16">
-              <SectionMarker index="01" />
-              <h2 id="features-heading" className="mt-3 text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">
-                {landing.capabilities.heading}
-              </h2>
-              <Reveal mode="onView" staggerChildren={0.1} className="mt-8">
-                <ul className="grid gap-6 sm:grid-cols-3">
-                  {landing.capabilities.items.map((item, index) => (
-                    <RevealItem
-                      as="li"
-                      key={item.title}
-                      className="group rounded-xl border border-zinc-200 bg-white p-5 shadow-sm transition-colors hover:border-zinc-300 hover:shadow-md"
-                    >
-                      <div
-                        aria-hidden="true"
-                        className="mb-3 grid size-9 place-items-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-700 transition-colors group-hover:border-orange-200 group-hover:bg-orange-50 group-hover:text-orange-700"
-                      >
-                        {CAPABILITY_ICONS[index]}
-                      </div>
-                      <h3 className="text-sm font-semibold text-zinc-950">{item.title}</h3>
-                      <p className="mt-1.5 text-sm leading-6 text-zinc-600">{item.description}</p>
-                    </RevealItem>
-                  ))}
-                </ul>
-              </Reveal>
-            </section>
-          </Reveal>
-        </Container>
-
-        <Container className="pb-16 sm:pb-24">
-          <Reveal mode="onView">
-            <section id="package" aria-labelledby="package-heading" className="scroll-mt-20 border-t border-zinc-200 pt-12 sm:pt-16">
-              <SectionMarker index="02" />
-              <div className="mt-3 grid gap-8 lg:grid-cols-2 lg:items-center lg:gap-14">
-                <div>
-                  <h2 id="package-heading" className="text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">
-                    {landing.package.heading}
-                  </h2>
-                  <p className="mt-4 text-base leading-7 text-zinc-600">{landing.package.description}</p>
-                  <Link
-                    href={generatorHref}
-                    className="mt-6 inline-block rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-900 shadow-sm outline-none transition-colors hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2"
-                  >
-                    {landing.package.cta}
-                  </Link>
-                </div>
-                <Reveal mode="onView" staggerChildren={0.06}>
-                  <div className="overflow-hidden rounded-xl border border-zinc-200 bg-zinc-950 shadow-sm">
-                    <div aria-hidden="true" className="flex items-center gap-1.5 border-b border-zinc-800 px-4 py-2.5">
-                      <span className="size-2 rounded-full bg-zinc-700" />
-                      <span className="size-2 rounded-full bg-zinc-700" />
-                      <span className="size-2 rounded-full bg-zinc-700" />
-                    </div>
-                    <ul className="p-5 font-mono text-xs leading-6 text-zinc-100">
-                      {landing.package.files.map((file) => (
-                        <RevealItem as="li" key={file} className="flex items-center gap-2 py-1">
-                          <span aria-hidden="true" className="text-zinc-500">
-                            ›
-                          </span>
-                          <span>{file}</span>
-                        </RevealItem>
-                      ))}
-                    </ul>
-                  </div>
-                </Reveal>
-              </div>
-            </section>
-          </Reveal>
-        </Container>
-
-        <Container className="pb-16 sm:pb-20">
-          <Reveal mode="onView">
-            <section aria-labelledby="final-cta-heading" className="relative overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-50 p-8 text-center sm:p-12">
-              <div aria-hidden="true" className="bg-grid-faint pointer-events-none absolute inset-0 opacity-60" />
+            <section aria-labelledby="final-cta-heading" className="relative overflow-hidden border border-line px-6 py-14 sm:px-12 sm:py-20">
+              <div aria-hidden="true" className="pixel-grid pointer-events-none absolute inset-0 bg-right-top [--cell:24px] [mask-image:linear-gradient(to_left,black,transparent_70%)]" />
               <div className="relative">
-                <SectionMarker index="03" className="mx-auto" />
-                <h2 id="final-cta-heading" className="mt-4 text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">
+                <h2 id="final-cta-heading" className={headingClass}>
                   {landing.finalCta.heading}
                 </h2>
-                <p className="mx-auto mt-3 max-w-md text-base leading-7 text-zinc-600">{landing.finalCta.description}</p>
-                <Link
-                  href={generatorHref}
-                  className="mt-6 inline-block rounded-lg bg-zinc-950 px-5 py-3 text-sm font-semibold text-white shadow-sm outline-none transition-colors hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2"
-                >
+                <p className="mt-4 max-w-md text-lg leading-8 text-muted">{landing.finalCta.description}</p>
+                <Link href={generatorHref} className={`mt-7 ${buttonClass("primary", "lg")}`}>
                   {landing.finalCta.cta}
                 </Link>
               </div>

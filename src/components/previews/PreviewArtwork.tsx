@@ -26,7 +26,7 @@ export function PreviewArtwork({ imageUrl, settings, alt = "", className = "" }:
 
   return (
     <span data-testid="preview-artwork-canvas" className={`relative block overflow-hidden ${settings.transparent ? "transparency-grid" : ""} ${className}`} style={canvasStyle}>
-      <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" style={boxStyle}>
+      <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 transition-[width,height] duration-150 ease-out" style={boxStyle}>
         <Image src={imageUrl} alt={alt} fill unoptimized sizes="128px" className="object-contain" />
       </span>
     </span>

@@ -3,6 +3,8 @@
 import { motion, useReducedMotion, type Variants } from "motion/react";
 import type { ReactNode } from "react";
 
+const EASE = [0.2, 0.7, 0.2, 1] as const;
+
 type RevealProps = {
   children: ReactNode;
   className?: string;
@@ -17,12 +19,13 @@ export function Reveal({ children, className, mode = "onLoad", delay = 0, stagge
   const shouldReduceMotion = useReducedMotion();
 
   const variants: Variants = {
-    hidden: { opacity: 0, y: shouldReduceMotion ? 0 : 10 },
+    hidden: { opacity: 0, y: shouldReduceMotion ? 0 : 16 },
     visible: {
       opacity: 1,
       y: 0,
       transition: {
-        duration: 0.35,
+        duration: 0.5,
+        ease: EASE,
         delay,
         ...(staggerChildren ? { staggerChildren: shouldReduceMotion ? 0 : staggerChildren, delayChildren: delay } : {}),
       },
@@ -56,8 +59,8 @@ export function RevealItem({ children, className, as = "div" }: RevealItemProps)
   const shouldReduceMotion = useReducedMotion();
 
   const variants: Variants = {
-    hidden: { opacity: 0, y: shouldReduceMotion ? 0 : 8 },
-    visible: { opacity: 1, y: 0, transition: { duration: 0.3 } },
+    hidden: { opacity: 0, y: shouldReduceMotion ? 0 : 12 },
+    visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: EASE } },
   };
 
   const MotionTag = as === "li" ? motion.li : motion.div;

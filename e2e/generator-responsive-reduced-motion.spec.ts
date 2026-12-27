@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { localeCopy } from "./fixtures/copy";
 import { svgFile } from "./fixtures/files";
-import { mockGenerationSuccess, uploadViaKeyboard } from "./fixtures/actions";
+import { mockGenerationSuccess, openSection, uploadViaKeyboard } from "./fixtures/actions";
 
 const copy = localeCopy.en;
 
@@ -22,6 +22,7 @@ test("upload and generation stay usable at a narrow mobile viewport with reduced
   // Switching a role to a dedicated icon reveals its settings via an opacity-only transition;
   // under reduced motion it must still appear immediately, fully visible and interactive.
   const searchRegion = page.getByRole("region", { name: copy.previews.searchHeading });
+  await openSection(searchRegion, copy.editor.dark.heading);
   await searchRegion.getByLabel(copy.editor.dark.useDifferent).setInputFiles({ name: "dark-logo.svg", mimeType: "image/svg+xml", buffer: svgFile("dark-logo.svg").buffer });
   const darkScale = searchRegion.locator("#dark-scale");
   await expect(darkScale).toBeVisible();
