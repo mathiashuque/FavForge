@@ -22,8 +22,10 @@ const MIME_FORMAT: Record<string, SourceFormat> = {
 /** The largest raster target the universal package renders; sizes SVG density. */
 const LARGEST_EXPORT_TARGET_PX = 512;
 
-const SVG_START = /^\s*(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i;
-const SVG_ROOT_TAG = /<svg\b[^>]*>/i;
+// These run on untrusted input, so none may backtrack: a comment body cannot cross "-->",
+// and a tag cannot run into the next "<".
+const SVG_START = /^\s*(<\?xml[^>]*\?>\s*)?(<!--(?:(?!-->)[\s\S])*-->\s*)*<svg[\s>]/i;
+const SVG_ROOT_TAG = /<svg\b[^<>]*>/i;
 
 function hasIntrinsicSize(svgText: string): boolean {
   const match = svgText.match(SVG_ROOT_TAG);
@@ -43,7 +45,7 @@ const UNSAFE_SVG_PATTERNS = [
   /javascript:/i,
   /xlink:href\s*=\s*["']\s*https?:/i,
   /\bhref\s*=\s*["']\s*https?:/i,
-  /url\(\s*["']?\s*https?:/i,
+  /url\(\s*(?:["']\s*)?https?:/i,
 ];
 
 export function detectSignatureFormat(buffer: Buffer): SourceFormat | null {
@@ -53,7 +55,7 @@ export function detectSignatureFormat(buffer: Buffer): SourceFormat | null {
   return null;
 }
 
-function looksLikeSvg(buffer: Buffer): boolean {
+export function looksLikeSvg(buffer: Buffer): boolean {
   return SVG_START.test(buffer.subarray(0, 2048).toString("utf8"));
 }
 
