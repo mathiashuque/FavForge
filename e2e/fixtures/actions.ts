@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { localeCopy } from "./copy";
 
 export const GENERATE_ENDPOINT = "**/api/v1/generate";
@@ -60,4 +60,11 @@ export async function uploadViaKeyboard(
   await page.keyboard.press("Enter");
   await expect(input).toHaveAttribute("data-keyboard-activated", "true");
   await input.setInputFiles(file);
+}
+
+/** Expands a collapsed settings section (by its heading) unless it is already open. */
+export async function openSection(scope: Page | Locator, heading: string) {
+  const trigger = scope.getByRole("button", { name: heading });
+  if ((await trigger.getAttribute("aria-expanded")) === "false") await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
 }

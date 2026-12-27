@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { localeCopy } from "./fixtures/copy";
 import { svgFile } from "./fixtures/files";
-import { mockGenerationSuccess, uploadViaKeyboard } from "./fixtures/actions";
+import { mockGenerationSuccess, openSection, uploadViaKeyboard } from "./fixtures/actions";
 
 for (const copy of Object.values(localeCopy)) {
   test(`${copy.locale}: a dedicated dark icon can be configured, generated, and reverted to inheritance`, async ({ page }) => {
@@ -10,6 +10,7 @@ for (const copy of Object.values(localeCopy)) {
     await uploadViaKeyboard(page, svgFile(), copy.locale);
 
     const darkSection = page.getByRole("group", { name: copy.editor.dark.heading });
+    await openSection(darkSection, copy.editor.dark.heading);
     await darkSection.getByLabel(copy.editor.dark.useDifferent).setInputFiles({ name: "dark-logo.svg", mimeType: "image/svg+xml", buffer: svgFile("dark-logo.svg").buffer });
 
     const revertLink = darkSection.getByRole("button", { name: copy.editor.dark.revert });

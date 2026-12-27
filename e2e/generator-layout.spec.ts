@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { localeCopy } from "./fixtures/copy";
 import { svgFile } from "./fixtures/files";
-import { uploadViaKeyboard } from "./fixtures/actions";
+import { openSection, uploadViaKeyboard } from "./fixtures/actions";
 
 for (const copy of Object.values(localeCopy)) {
   test(`${copy.locale}/mobile: the editor renders as one top-to-bottom column in the correct order`, async ({ page }) => {
@@ -118,6 +118,7 @@ for (const copy of Object.values(localeCopy)) {
     const searchRegion = page.getByRole("region", { name: copy.previews.searchHeading });
     const darkSearchImgBefore = await searchRegion.locator("img").nth(1).getAttribute("src");
 
+    await openSection(searchRegion, copy.editor.dark.heading);
     await searchRegion.getByLabel(copy.editor.dark.useDifferent).setInputFiles({ name: "dark-logo.svg", mimeType: "image/svg+xml", buffer: svgFile("dark-logo.svg").buffer });
 
     await expect(searchRegion.getByRole("button", { name: copy.editor.dark.revert })).toBeVisible();
@@ -133,6 +134,7 @@ for (const copy of Object.values(localeCopy)) {
     await uploadViaKeyboard(page, svgFile(), copy.locale);
 
     const androidRegion = page.getByRole("region", { name: copy.previews.androidHeading });
+    await openSection(androidRegion, copy.editor.manifest.heading);
     const backgroundHelpButton = androidRegion.getByRole("button", { name: copy.editor.manifest.backgroundColorHelpLabel });
     const themeHelpButton = androidRegion.getByRole("button", { name: copy.editor.manifest.themeColorHelpLabel });
 

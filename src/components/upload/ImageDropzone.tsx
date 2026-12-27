@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from "react";
+import { useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { buttonClass } from "@/components/ui/button";
 import { validateImageFile } from "@/lib/image/file-validation";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 
@@ -49,6 +50,13 @@ export function ImageDropzone({ onFileSelect, dictionary }: ImageDropzoneProps) 
     }
   }
 
+  /** Moves the lit area of the grid by writing CSS variables, so pointer movement never re-renders. */
+  function trackPointer(event: MouseEvent<HTMLDivElement>) {
+    const box = event.currentTarget.getBoundingClientRect();
+    event.currentTarget.style.setProperty("--pointer-x", `${event.clientX - box.left}px`);
+    event.currentTarget.style.setProperty("--pointer-y", `${event.clientY - box.top}px`);
+  }
+
   return (
     <div>
       <div
@@ -59,26 +67,32 @@ export function ImageDropzone({ onFileSelect, dictionary }: ImageDropzoneProps) 
         onClick={() => inputRef.current?.click()}
         onKeyDown={handleKeyDown}
         onDragEnter={(event) => { event.preventDefault(); setIsDragging(true); }}
-        onDragOver={(event) => { event.preventDefault(); setIsDragging(true); }}
+        onDragOver={(event) => { event.preventDefault(); trackPointer(event); setIsDragging(true); }}
+        onMouseMove={trackPointer}
         onDragLeave={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsDragging(false);
         }}
         onDrop={handleDrop}
-        className={`group flex min-h-80 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-14 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-4 sm:min-h-96 ${
-          isDragging ? "border-orange-500 bg-orange-50" : "border-zinc-300 bg-white hover:border-zinc-500 hover:bg-zinc-50"
+        className={`group relative flex min-h-80 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-lg border px-6 py-14 text-center transition-colors duration-200 sm:min-h-96 ${
+          isDragging ? "border-ember bg-ember-soft" : "border-edge bg-surface hover:border-ink"
         }`}
       >
-        <div className={`mb-6 grid size-14 place-items-center rounded-xl border shadow-sm transition-colors ${isDragging ? "border-orange-300 bg-orange-100 text-orange-700" : "border-zinc-200 bg-white text-zinc-700 group-hover:border-zinc-300"}`} aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" className="size-6" stroke="currentColor" strokeWidth="1.8">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
+        <span aria-hidden="true" className="pixel-grid absolute inset-0 bg-center [--cell:24px] [mask-image:radial-gradient(circle,transparent_25%,black)]" />
+        <span
+          aria-hidden="true"
+          className={`pixel-grid absolute inset-0 bg-center transition-opacity duration-300 [--cell:24px] [--line:var(--ember)] [mask-image:radial-gradient(180px_circle_at_var(--pointer-x,50%)_var(--pointer-y,50%),black,transparent)] ${isDragging ? "opacity-100" : "opacity-0 group-hover:opacity-70"}`}
+        />
+        <div className={`relative transition-transform duration-200 ${isDragging ? "scale-105" : ""}`}>
+          <svg viewBox="0 0 16 16" shapeRendering="crispEdges" fill="currentColor" aria-hidden="true" className={`mx-auto mb-6 size-12 text-ember transition-transform duration-200 ${isDragging ? "translate-y-1" : "group-hover:-translate-y-1"}`}>
+            <path d="M7 2h2v9H7zM5 4h2v2H5zM9 4h2v2H9zM3 6h2v2H3zM11 6h2v2h-2zM2 13h12v2H2z" />
           </svg>
+          <p className="font-display text-2xl font-semibold text-ink">{isDragging ? dictionary.draggingTitle : dictionary.idleTitle}</p>
+          <p className={`mt-5 ${buttonClass("primary")}`}>{dictionary.chooseFile}</p>
+          <p id="upload-formats" className="mt-5 text-sm text-muted">{dictionary.formats}</p>
         </div>
-        <p className="text-xl font-semibold tracking-tight text-zinc-950">{isDragging ? dictionary.draggingTitle : dictionary.idleTitle}</p>
-        <p className="mt-2 text-sm text-zinc-500"><span className="font-medium text-zinc-900 underline decoration-zinc-300 underline-offset-4">{dictionary.chooseFile}</span></p>
-        <p id="upload-formats" className="mt-5 font-mono text-xs text-zinc-400">{dictionary.formats}</p>
         <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/svg+xml" onChange={handleInputChange} className="sr-only" tabIndex={-1} />
       </div>
-      {error && <p id="upload-error" role="alert" className="mt-3 text-sm font-medium text-red-700">{error}</p>}
+      {error && <p id="upload-error" role="alert" className="mt-3 text-sm font-medium text-bad">{error}</p>}
     </div>
   );
 }

@@ -53,7 +53,7 @@ export function InlineHelp({ id, label, children }: InlineHelpProps) {
         aria-controls={id}
         aria-label={label}
         onClick={() => setOpen((current) => !current)}
-        className="inline-flex size-4 shrink-0 items-center justify-center rounded-full border border-zinc-300 text-[10px] font-semibold text-zinc-500 outline-none hover:bg-zinc-100 focus-visible:ring-2 focus-visible:ring-zinc-900"
+        className="inline-flex size-4 shrink-0 items-center justify-center rounded-full border cursor-pointer border-edge text-[10px] font-semibold text-muted hover:border-ink hover:text-ink"
       >
         ?
       </button>
@@ -62,11 +62,11 @@ export function InlineHelp({ id, label, children }: InlineHelpProps) {
           <motion.span
             id={id}
             role="note"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.12 }}
-            className="absolute left-1/2 top-full z-10 mt-2 w-56 -translate-x-1/2 rounded-lg border border-zinc-200 bg-white p-3 text-xs leading-5 text-zinc-600 shadow-lg"
+            className="absolute left-1/2 top-full z-10 mt-2 w-56 -ml-28 rounded-md border border-edge bg-surface p-3 text-xs leading-5 text-ink"
           >
             {children}
           </motion.span>

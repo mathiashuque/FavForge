@@ -40,3 +40,12 @@ test("the footer follows main content in document order", async ({ page }) => {
   });
   expect(order).toBe("footer-after-main");
 });
+
+for (const { path, credit } of [{ path: "/", credit: "Forged, pixel by pixel, by" }, { path: "/es", credit: "Forjado píxel a píxel por" }]) {
+  test(`the footer credits the author and links to their portfolio on ${path}`, async ({ page }) => {
+    await page.goto(path);
+    const footer = page.locator("footer");
+    await expect(footer.getByText(credit)).toBeVisible();
+    await expect(footer.getByRole("link", { name: "Mathias Huque" })).toHaveAttribute("href", "https://mathiashuque.dev");
+  });
+}

@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { localeCopy } from "./fixtures/copy";
 import { svgFile } from "./fixtures/files";
-import { uploadViaKeyboard } from "./fixtures/actions";
+import { openSection, uploadViaKeyboard } from "./fixtures/actions";
 
 const copy = localeCopy.en;
 
@@ -41,6 +41,7 @@ test("scale and padding stay compact on a wide desktop card, across roles, and r
 
   // A dedicated role (Apple) gets the same compact treatment under its own, non-duplicated ids.
   const iosRegion = page.getByRole("region", { name: copy.previews.iosHeading });
+  await openSection(iosRegion, copy.editor.apple.heading);
   await iosRegion.getByLabel(copy.editor.apple.useDifferent).setInputFiles({ name: "apple-logo.svg", mimeType: "image/svg+xml", buffer: svgFile("apple-logo.svg").buffer });
 
   const appleScale = page.locator("#apple-scale");
