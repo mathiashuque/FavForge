@@ -1,44 +1,123 @@
 @import "tailwindcss";
 
+/* Applies when the visitor chose dark, or when the OS is dark and they did not choose light. */
+@custom-variant dark {
+  &:where([data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(html:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
 :root {
-  --background: #f7f7f5;
-  --foreground: #18181b;
+  color-scheme: light dark;
+
+  --paper: light-dark(#fbfbfc, #16181d);
+  --surface: light-dark(#ffffff, #1e2127);
+  --sunken: light-dark(#f1f2f5, #262a31);
+  --ink: light-dark(#1b1d22, #eceef2);
+  --muted: light-dark(#5f6470, #9ba1ad);
+  --line: light-dark(#e3e5ea, #30343d);
+  /* Borders of inputs and buttons, where the edge is what identifies the control. */
+  --edge: light-dark(#878d99, #6f7683);
+  --ember: light-dark(#c2410c, #ff8a4c);
+  --ember-hover: light-dark(#9a3412, #ffa574);
+  --ember-soft: light-dark(#ffe8dc, #43291d);
+  --on-ember: light-dark(#ffffff, #16181d);
+  --good: light-dark(#047857, #4ade9b);
+  --good-soft: light-dark(#e3f6ee, #17332a);
+  --warn: light-dark(#825a00, #fbbf4a);
+  --warn-soft: light-dark(#fdf1d8, #3a2e16);
+  --bad: light-dark(#b91c1c, #ff8f8f);
+  --bad-soft: light-dark(#fde9e9, #3f2124);
 }
 
-* {
-  box-sizing: border-box;
+html[data-theme="light"] {
+  color-scheme: light;
 }
 
-html {
-  background: var(--background);
-  scroll-padding-top: 7rem;
+html[data-theme="dark"] {
+  color-scheme: dark;
 }
 
-body {
-  min-height: 100vh;
-  margin: 0;
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, sans-serif;
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-ember: var(--ember);
+  --color-ember-hover: var(--ember-hover);
+  --color-ember-soft: var(--ember-soft);
+  --color-on-ember: var(--on-ember);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+
+  --font-sans: var(--font-funnel-sans), Arial, sans-serif;
+  --font-display: var(--font-funnel-display), Arial, sans-serif;
+  --font-mono: var(--font-geist-mono), monospace;
 }
 
-button,
-input {
-  font: inherit;
+@layer base {
+  html {
+    background: var(--paper);
+    scroll-padding-top: 7rem;
+  }
+
+  body {
+    min-height: 100vh;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-funnel-sans), Arial, sans-serif;
+  }
+
+  h1,
+  h2 {
+    font-family: var(--font-funnel-display), Arial, sans-serif;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ember);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background: var(--ember);
+    color: var(--on-ember);
+  }
+
+  main {
+    animation: page-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
 }
 
-::selection {
-  background: #18181b;
-  color: #ffffff;
+/* For labels that wrap a visually hidden input: show the ring on the visible label. */
+@utility focus-ring-within {
+  &:has(:focus-visible) {
+    outline: 2px solid var(--ember);
+    outline-offset: 3px;
+  }
 }
 
-.bg-grid-faint {
+/* A faint pixel grid; cell size is set with --cell. */
+@utility pixel-grid {
   background-image:
-    linear-gradient(to right, rgba(24, 24, 27, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(24, 24, 27, 0.06) 1px, transparent 1px);
-  background-size: 28px 28px;
+    linear-gradient(to right, var(--line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: var(--cell, 20px) var(--cell, 20px);
 }
 
+/* Always light: it stands for transparency in the exported artwork, not for the site theme. */
 .transparency-grid {
   background-color: #fff;
   background-image:
@@ -48,4 +127,126 @@ input {
     linear-gradient(-45deg, transparent 75%, #e4e4e7 75%);
   background-position: 0 0, 0 6px, 6px -6px, -6px 0;
   background-size: 12px 12px;
+}
+
+/* Range input with a filled track; --fill is the value as a percentage of the track. */
+.range {
+  appearance: none;
+  height: 1.25rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+.range::-webkit-slider-runnable-track {
+  height: 4px;
+  background: linear-gradient(to right, var(--ember) var(--fill), var(--edge) var(--fill));
+}
+
+.range::-moz-range-track {
+  height: 4px;
+  background: linear-gradient(to right, var(--ember) var(--fill), var(--edge) var(--fill));
+}
+
+.range::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--ember);
+  transition: scale 0.15s;
+}
+
+.range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--ember);
+  transition: scale 0.15s;
+}
+
+.range:active::-webkit-slider-thumb {
+  scale: 1.25;
+}
+
+.range:active::-moz-range-thumb {
+  scale: 1.25;
+}
+
+.range:disabled {
+  cursor: not-allowed;
+}
+
+/* Never starts fully transparent, so the main heading counts as painted right away. */
+@keyframes page-in {
+  from {
+    opacity: 0.3;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes pixel-on {
+  from {
+    opacity: 0;
+    scale: 0.2;
+  }
+  60% {
+    background: var(--ember);
+  }
+}
+
+@keyframes pixel-lit {
+  from {
+    scale: 0;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.8);
+  }
+}
+
+@keyframes pixel-blink {
+  0%,
+  70%,
+  100% {
+    opacity: 0.2;
+  }
+  25% {
+    opacity: 1;
+  }
+}
+
+/* Theme switch: the new theme opens as a rectangle from the toggle button. */
+@keyframes theme-reveal {
+  from {
+    clip-path: inset(var(--reveal-y) calc(100% - var(--reveal-x)) calc(100% - var(--reveal-y)) var(--reveal-x));
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+::view-transition-old(root) {
+  animation: none;
+}
+
+::view-transition-new(root) {
+  animation: theme-reveal 0.5s cubic-bezier(0.6, 0, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-delay: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+  }
 }

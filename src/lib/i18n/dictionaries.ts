@@ -27,17 +27,19 @@ export type Dictionary = {
     english: string;
     spanish: string;
     skipToContent: string;
+    toggleTheme: string;
   };
-  footer: { description: string };
+  footer: { description: string; credit: string };
   landing: {
     metadata: { title: string; description: string };
     hero: {
-      eyebrow: string;
       title: string;
       description: string;
       primaryCta: string;
       secondaryCta: string;
+      checkerLink: string;
     };
+    checker: { heading: string; description: string; example: string };
     capabilities: {
       heading: string;
       items: [CapabilityItem, CapabilityItem, CapabilityItem];
@@ -56,7 +58,6 @@ export type Dictionary = {
   };
   generator: {
     metadata: { title: string; description: string };
-    eyebrow: string;
     title: string;
     description: string;
   };
@@ -74,16 +75,14 @@ export type Dictionary = {
     generate: string;
     generating: string;
     exportNote: string;
-    liveOutput: string;
     previews: string;
     remove: string;
     removeFile: string;
     replace: string;
+    needsAttention: string;
     selectedLogo: string;
     regular: {
       heading: string;
-      description: string;
-      controlsLabel: string;
       sourceLabel: string;
       scale: string;
       padding: string;
@@ -165,7 +164,6 @@ export type Dictionary = {
   };
   checker: {
     metadata: { title: string; description: string };
-    eyebrow: string;
     title: string;
     description: string;
     form: {
@@ -230,9 +228,11 @@ const dictionaries: Record<Locale, Dictionary> = {
       english: "English",
       spanish: "Spanish",
       skipToContent: "Skip to content",
+      toggleTheme: "Switch between light and dark theme",
     },
     footer: {
       description: "FavForge is a developer-focused portfolio project for previewing and generating favicon packages.",
+      credit: "Forged, pixel by pixel, by",
     },
     landing: {
       metadata: {
@@ -240,11 +240,16 @@ const dictionaries: Record<Locale, Dictionary> = {
         description: "Turn one PNG, JPEG, or SVG into a previewed, validated favicon package for your web app, ready to download and drop into your project.",
       },
       hero: {
-        eyebrow: "Favicon workspace",
         title: "One image in. A validated favicon package out.",
         description: "FavForge previews your logo across browser tabs, search results, and mobile home screens, then generates a complete, framework-ready package you can download in a couple of minutes.",
         primaryCta: "Open the generator",
         secondaryCta: "See what's included",
+        checkerLink: "Already have a site? Score its SEO",
+      },
+      checker: {
+        heading: "Check the site you already have",
+        description: "Enter a page address. FavForge scores its SEO from 1 to 10 and shows what to fix first, favicon included.",
+        example: "Example result",
       },
       capabilities: {
         heading: "What FavForge handles for you",
@@ -280,7 +285,6 @@ const dictionaries: Record<Locale, Dictionary> = {
         title: "FavForge Generator — Build your favicon package",
         description: "Upload a PNG, JPEG, or SVG, customize scale and background, then generate a validated universal favicon package.",
       },
-      eyebrow: "Favicon generator",
       title: "Build your favicon package",
       description: "Upload one image, fine-tune it, and generate a complete, framework-ready package.",
     },
@@ -288,7 +292,7 @@ const dictionaries: Record<Locale, Dictionary> = {
       ariaLabel: "Choose a logo file or drop one here",
       idleTitle: "Drop your logo here",
       draggingTitle: "Drop it to get started",
-      chooseFile: "or choose a file",
+      chooseFile: "Choose a file",
       formats: "PNG, JPEG or SVG, up to 4 MB",
       invalidType: "Choose a PNG, JPEG, or SVG file.",
       tooLarge: "Choose a file smaller than 4 MB.",
@@ -298,16 +302,14 @@ const dictionaries: Record<Locale, Dictionary> = {
       generate: "Generate favicon package",
       generating: "Generating…",
       exportNote: "Generates a complete, framework-matched package with icons, a web manifest, and setup guidance.",
-      liveOutput: "Live output",
       previews: "Previews",
       remove: "Remove",
       removeFile: "Remove {filename}",
       replace: "Replace",
+      needsAttention: "Needs attention",
       selectedLogo: "Selected logo",
       regular: {
         heading: "Regular browser icon",
-        description: "The default icon FavForge uses almost everywhere, unless you configure a dedicated variant below.",
-        controlsLabel: "Controls",
         sourceLabel: "Source artwork",
         scale: "Scale",
         padding: "Padding",
@@ -439,7 +441,6 @@ const dictionaries: Record<Locale, Dictionary> = {
         title: "FavForge — SEO checker",
         description: "Get an SEO score from 1 to 10 for any public page, with clear fixes for indexing, content, social sharing, technical basics, and favicon.",
       },
-      eyebrow: "SEO checker",
       title: "How good is your page's SEO?",
       description: "Enter a public page URL. FavForge reads that page, rates its SEO from 1 to 10, and shows what to fix first.",
       form: {
@@ -646,9 +647,11 @@ const dictionaries: Record<Locale, Dictionary> = {
       english: "Inglés",
       spanish: "Español",
       skipToContent: "Saltar al contenido",
+      toggleTheme: "Cambiar entre tema claro y oscuro",
     },
     footer: {
       description: "FavForge es un proyecto de portafolio para desarrolladores enfocado en previsualizar y generar paquetes de favicons.",
+      credit: "Forjado píxel a píxel por",
     },
     landing: {
       metadata: {
@@ -656,11 +659,16 @@ const dictionaries: Record<Locale, Dictionary> = {
         description: "Convierte una imagen PNG, JPEG o SVG en un paquete de favicons previsualizado y validado para tu aplicación web, listo para descargar e instalar en tu proyecto.",
       },
       hero: {
-        eyebrow: "Espacio de trabajo",
         title: "Una imagen. Un paquete de favicons validado.",
         description: "FavForge previsualiza tu logo en pestañas del navegador, resultados de búsqueda y pantallas de inicio móviles, y luego genera un paquete completo y listo para tu framework que puedes descargar en un par de minutos.",
         primaryCta: "Probar el generador",
         secondaryCta: "Ver qué incluye",
+        checkerLink: "¿Ya tienes un sitio? Califica su SEO",
+      },
+      checker: {
+        heading: "Revisa el sitio que ya tienes",
+        description: "Ingresa la dirección de una página. FavForge califica su SEO del 1 al 10 y te muestra qué corregir primero, favicon incluido.",
+        example: "Resultado de ejemplo",
       },
       capabilities: {
         heading: "Lo que FavForge resuelve por ti",
@@ -696,7 +704,6 @@ const dictionaries: Record<Locale, Dictionary> = {
         title: "Generador de FavForge — Crea tu paquete de favicons",
         description: "Sube un PNG, JPEG o SVG, ajusta la escala y el fondo, y luego genera un paquete universal de favicons validado.",
       },
-      eyebrow: "Generador de favicons",
       title: "Crea tu paquete de favicons",
       description: "Sube una imagen, ajústala y genera un paquete completo listo para tu framework.",
     },
@@ -704,7 +711,7 @@ const dictionaries: Record<Locale, Dictionary> = {
       ariaLabel: "Elige un archivo de logo o suéltalo aquí",
       idleTitle: "Suelta tu logo aquí",
       draggingTitle: "Suéltalo para comenzar",
-      chooseFile: "o elige un archivo",
+      chooseFile: "Elegir un archivo",
       formats: "PNG, JPEG o SVG, hasta 4 MB",
       invalidType: "Elige un archivo PNG, JPEG o SVG.",
       tooLarge: "Elige un archivo de menos de 4 MB.",
@@ -714,16 +721,14 @@ const dictionaries: Record<Locale, Dictionary> = {
       generate: "Generar paquete de favicons",
       generating: "Generando…",
       exportNote: "Genera un paquete completo para el framework elegido, con íconos, manifest y guía de configuración.",
-      liveOutput: "Resultado en vivo",
       previews: "Previsualizaciones",
       remove: "Eliminar",
       removeFile: "Eliminar {filename}",
       replace: "Reemplazar",
+      needsAttention: "Requiere atención",
       selectedLogo: "Logo seleccionado",
       regular: {
         heading: "Ícono regular del navegador",
-        description: "El ícono predeterminado que FavForge usa casi en todas partes, a menos que configures una variante dedicada abajo.",
-        controlsLabel: "Controles",
         sourceLabel: "Imagen de origen",
         scale: "Escala",
         padding: "Margen",
@@ -855,7 +860,6 @@ const dictionaries: Record<Locale, Dictionary> = {
         title: "FavForge — Verificador SEO",
         description: "Obtén una puntuación SEO del 1 al 10 para cualquier página pública, con correcciones claras de indexación, contenido, redes sociales y favicon.",
       },
-      eyebrow: "Verificador SEO",
       title: "¿Qué tan bueno es el SEO de tu página?",
       description: "Ingresa la URL pública de una página. FavForge la lee, califica su SEO del 1 al 10 y te muestra qué corregir primero.",
       form: {

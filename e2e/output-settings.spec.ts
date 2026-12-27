@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { localeCopy } from "./fixtures/copy";
 import { svgFile } from "./fixtures/files";
-import { GENERATE_ENDPOINT, mockGenerationSuccess, uploadViaKeyboard } from "./fixtures/actions";
+import { GENERATE_ENDPOINT, mockGenerationSuccess, openSection, uploadViaKeyboard } from "./fixtures/actions";
 
 for (const copy of Object.values(localeCopy)) {
   test(`${copy.locale}: favicon path, version, and skip-metadata controls appear before Generate and accept valid input`, async ({ page }) => {
@@ -9,6 +9,7 @@ for (const copy of Object.values(localeCopy)) {
     await mockGenerationSuccess(page, { output: { basePath: "/my-favicon/", version: "3", skipMetadataInjection: true } });
     await uploadViaKeyboard(page, svgFile(), copy.locale);
 
+    await openSection(page, copy.editor.output.heading);
     const basePathInput = page.getByLabel(copy.editor.output.basePath);
     const versionInput = page.getByLabel(copy.editor.output.version);
     const skipMetadataCheckbox = page.getByLabel(copy.editor.output.skipMetadataInjection);
@@ -45,6 +46,7 @@ for (const copy of Object.values(localeCopy)) {
     await page.goto(copy.generatorPath);
     await uploadViaKeyboard(page, svgFile(), copy.locale);
 
+    await openSection(page, copy.editor.output.heading);
     const basePathInput = page.getByLabel(copy.editor.output.basePath);
     const versionInput = page.getByLabel(copy.editor.output.version);
 

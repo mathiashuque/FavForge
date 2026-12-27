@@ -3,11 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import { flushSync } from "react-dom";
+import { motion } from "motion/react";
 import { PreviewGrid } from "@/components/previews/PreviewGrid";
 import { ImageDropzone } from "@/components/upload/ImageDropzone";
 import { Reveal } from "@/components/motion/Reveal";
-import { InlineAlert, ScalePaddingControls, type RoleState } from "@/components/editor/RoleIconControls";
+import { CheckboxField, ColorField, InlineAlert, ScalePaddingControls, TextField } from "@/components/editor/fields";
+import type { RoleControlProps, RoleHandlers, RoleState } from "@/components/editor/RoleIconControls";
+import { buttonClass } from "@/components/ui/button";
+import { Disclosure } from "@/components/ui/Disclosure";
+import { PixelLoader } from "@/components/ui/PixelLoader";
 import { exceedsTotalUploadBudget, validateImageFile } from "@/lib/image/file-validation";
 import {
   appNameSchema,
@@ -49,6 +54,11 @@ const defaultSettings: IconSettings = {
   transparent: false,
 };
 
+/** Optional settings start collapsed; the open state lives here so Generate can reveal an invalid field. */
+type SectionId = "output" | "dark" | "apple" | "manifest";
+
+const allSectionsClosed: Record<SectionId, boolean> = { output: false, dark: false, apple: false, manifest: false };
+
 type EditorShellProps = { locale: Locale; dictionary: Dictionary };
 
 export function EditorShell({ locale, dictionary }: EditorShellProps) {
@@ -69,6 +79,8 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
   const [basePath, setBasePath] = useState("/");
   const [version, setVersion] = useState("");
   const [skipMetadataInjection, setSkipMetadataInjection] = useState(false);
+
+  const [openSections, setOpenSections] = useState(allSectionsClosed);
 
   const [generation, setGeneration] = useState<GenerationState>({ status: "idle" });
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -103,6 +115,10 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
     };
   }, []);
 
+  function setSectionOpen(section: SectionId, open: boolean) {
+    setOpenSections((current) => ({ ...current, [section]: open }));
+  }
+
   function invalidateGeneration() {
     setGeneration({ status: "idle" });
   }
@@ -122,6 +138,7 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
     setAppName("");
     setManifestName("App");
     setManifestShortName("");
+    setOpenSections(allSectionsClosed);
   }
 
   function updateRegularSetting<Key extends keyof IconSettings>(key: Key, value: IconSettings[Key]) {
@@ -129,7 +146,7 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
     setRegularSettings((current) => ({ ...current, [key]: value }));
   }
 
-  function makeRoleHandlers(setRole: (updater: (current: RoleState) => RoleState) => void) {
+  function makeRoleHandlers(setRole: (updater: (current: RoleState) => RoleState) => void): RoleHandlers {
     return {
       onSelectDedicated: (file: File) => {
         invalidateGeneration();
@@ -172,15 +189,20 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
 
     if (!settingsResult.success) {
       setGeneration({ status: "error", message: dictionary.generation.errors.INVALID_SETTINGS });
-      const invalidFields: Array<[string, boolean]> = [
-        ["apple-app-name", appNameInvalid],
-        ["manifest-name", manifestNameInvalid],
-        ["manifest-short-name", manifestShortNameInvalid],
-        ["output-base-path", basePathInvalid],
-        ["output-version", versionInvalid],
+      const invalidFields: Array<[string, SectionId, boolean]> = [
+        ["apple-app-name", "apple", appNameInvalid],
+        ["manifest-name", "manifest", manifestNameInvalid],
+        ["manifest-short-name", "manifest", manifestShortNameInvalid],
+        ["output-base-path", "output", basePathInvalid],
+        ["output-version", "output", versionInvalid],
       ];
-      const firstInvalidId = invalidFields.find(([, invalid]) => invalid)?.[0];
-      if (firstInvalidId) document.getElementById(firstInvalidId)?.focus();
+      const firstInvalid = invalidFields.find(([, , invalid]) => invalid);
+      if (firstInvalid) {
+        const [fieldId, section] = firstInvalid;
+        // A collapsed section is inert, so it has to be open in the DOM before its field can take focus.
+        flushSync(() => setSectionOpen(section, true));
+        document.getElementById(fieldId)?.focus();
+      }
       return;
     }
 
@@ -233,11 +255,9 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
 
   if (!selectedImage) {
     return (
-      <MotionConfig reducedMotion="user">
-        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
-          <ImageDropzone onFileSelect={handleFileSelect} dictionary={dictionary.upload} />
-        </motion.div>
-      </MotionConfig>
+      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
+        <ImageDropzone onFileSelect={handleFileSelect} dictionary={dictionary.upload} />
+      </motion.div>
     );
   }
 
@@ -252,116 +272,140 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
   const basePathInvalid = !basePathSchema.safeParse(basePath).success;
   const versionInvalid = !versionSchema.safeParse(version).success;
 
+  function roleControls(section: SectionId, role: RoleState, handlers: RoleHandlers, hasError = false): RoleControlProps {
+    return {
+      ...handlers,
+      role,
+      disabled: isGenerating,
+      invalidTypeMessage: dictionary.upload.invalidType,
+      tooLargeMessage: dictionary.upload.tooLarge,
+      open: openSections[section],
+      onOpenChange: (open) => setSectionOpen(section, open),
+      errorLabel: hasError ? dictionary.editor.needsAttention : undefined,
+    };
+  }
+
   return (
-    <MotionConfig reducedMotion="user">
-    <section aria-label={dictionary.editor.sectionLabel} className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-[minmax(320px,520px)_1fr] lg:items-start lg:gap-x-6">
-      <div className="min-w-0 space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
-      <Reveal className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:p-6">
-        <div className="mb-7 flex items-center justify-between">
-          <div>
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-orange-700">{dictionary.editor.regular.controlsLabel}</p>
-            <h2 className="mt-1 text-lg font-semibold tracking-tight text-zinc-950">{dictionary.editor.regular.sourceLabel}</h2>
-          </div>
-          <button type="button" disabled={isGenerating} onClick={handleRemove} className="rounded-lg px-2 py-1.5 text-xs font-medium text-zinc-500 outline-none transition-colors hover:bg-zinc-100 hover:text-red-700 focus-visible:ring-2 focus-visible:ring-zinc-900 disabled:cursor-not-allowed disabled:opacity-50" aria-label={dictionary.editor.removeFile.replace("{filename}", selectedImage.file.name)}>{dictionary.editor.remove}</button>
-        </div>
-
-        <div className="flex items-center gap-4 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
-          <div className="relative size-14 shrink-0 overflow-hidden rounded-lg border border-zinc-200 bg-white">
-            <Image src={selectedImage.url} alt={dictionary.editor.selectedLogo} fill unoptimized sizes="56px" className="object-contain p-1" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-mono text-xs font-medium text-zinc-800" title={selectedImage.file.name}>{selectedImage.file.name}</p>
-            <p className="mt-1 text-xs text-zinc-500">{Math.max(1, Math.round(selectedImage.file.size / 1024))} KB</p>
-          </div>
-          <label className={`cursor-pointer rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-sm outline-none hover:bg-zinc-50 focus-within:ring-2 focus-within:ring-zinc-900 ${isGenerating ? "pointer-events-none opacity-50" : ""}`}>
-            {dictionary.editor.replace}
-            <input type="file" accept="image/png,image/jpeg,image/svg+xml" disabled={isGenerating} className="sr-only" onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) {
-                const result = validateImageFile(file);
-                if (result.status === "accepted") handleFileSelect(file);
-                else if (result.status === "unsupported-type") setReplaceError(dictionary.upload.invalidType);
-                else setReplaceError(dictionary.upload.tooLarge);
-              }
-              event.target.value = "";
-            }} />
-          </label>
-        </div>
-        {replaceError && <InlineAlert className="mt-2 text-xs">{replaceError}</InlineAlert>}
-        <p className="mt-3 text-xs leading-5 text-zinc-500">{dictionary.editor.regular.description}</p>
-
-        <fieldset disabled={isGenerating} className="mt-6 space-y-6 rounded-xl border border-zinc-100 bg-zinc-50/70 p-4 disabled:opacity-60 sm:p-5">
-          <ScalePaddingControls
-            scaleId="scale-range"
-            paddingId="padding-range"
-            scaleLabel={dictionary.editor.regular.scale}
-            paddingLabel={dictionary.editor.regular.padding}
-            scale={regularSettings.scale}
-            padding={regularSettings.padding}
-            onScaleChange={(value) => updateRegularSetting("scale", value)}
-            onPaddingChange={(value) => updateRegularSetting("padding", value)}
-          />
-
-          <fieldset>
-            <legend className="mb-3 text-sm font-medium text-zinc-800">{dictionary.editor.regular.background}</legend>
-            <div className="flex items-center gap-3">
-              <label className="relative size-10 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-zinc-300 shadow-sm focus-within:ring-2 focus-within:ring-zinc-900 focus-within:ring-offset-2" style={{ backgroundColor: regularSettings.background }}>
-                <span className="sr-only">{`${dictionary.editor.regular.heading} — ${dictionary.editor.regular.backgroundColor}`}</span>
-                <input type="color" value={regularSettings.background} disabled={regularSettings.transparent} onChange={(event) => updateRegularSetting("background", event.target.value)} className="absolute -inset-2 size-14 cursor-pointer opacity-0 disabled:cursor-not-allowed" />
-              </label>
-              <code className="flex-1 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-xs text-zinc-700">{regularSettings.background}</code>
+    <section aria-label={dictionary.editor.sectionLabel} className="grid gap-12 lg:grid-cols-[minmax(320px,440px)_1fr] lg:items-start lg:gap-14">
+      <Reveal className="min-w-0 rounded-lg border border-line bg-surface lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+        <div className="p-5 sm:p-6">
+          <h2 className="sr-only">{dictionary.editor.regular.sourceLabel}</h2>
+          <div className="flex items-center gap-4">
+            <motion.div
+              key={selectedImage.url}
+              initial={{ scale: 0.6, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: "spring", stiffness: 300, damping: 20 }}
+              className="relative size-14 shrink-0 overflow-hidden rounded-md border border-line bg-white"
+            >
+              <Image src={selectedImage.url} alt={dictionary.editor.selectedLogo} fill unoptimized sizes="56px" className="object-contain p-1" />
+            </motion.div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-mono text-xs font-medium text-ink" title={selectedImage.file.name}>{selectedImage.file.name}</p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <label className={`focus-ring-within ${buttonClass("secondary", "sm")} ${isGenerating ? "pointer-events-none opacity-50" : ""}`}>
+                  {dictionary.editor.replace}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/svg+xml"
+                    disabled={isGenerating}
+                    className="sr-only"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file) {
+                        const result = validateImageFile(file);
+                        if (result.status === "accepted") handleFileSelect(file);
+                        else if (result.status === "unsupported-type") setReplaceError(dictionary.upload.invalidType);
+                        else setReplaceError(dictionary.upload.tooLarge);
+                      }
+                      event.target.value = "";
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={isGenerating}
+                  onClick={handleRemove}
+                  aria-label={dictionary.editor.removeFile.replace("{filename}", selectedImage.file.name)}
+                  className={buttonClass("quiet", "sm")}
+                >
+                  {dictionary.editor.remove}
+                </button>
+                <span className="ml-auto text-xs text-muted">{Math.max(1, Math.round(selectedImage.file.size / 1024))} KB</span>
+              </div>
             </div>
-            <label className="mt-3 flex w-fit cursor-pointer items-center gap-2 text-sm text-zinc-700">
-              <input type="checkbox" checked={regularSettings.transparent} onChange={(event) => updateRegularSetting("transparent", event.target.checked)} className="size-4 rounded border-zinc-300 accent-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-900" />
-              {dictionary.editor.regular.transparent}
-            </label>
+          </div>
+          {replaceError && <InlineAlert className="mt-2 text-xs">{replaceError}</InlineAlert>}
+
+          <fieldset disabled={isGenerating} className="mt-7 min-w-0 space-y-6 disabled:opacity-60">
+            <ScalePaddingControls
+              scaleId="scale-range"
+              paddingId="padding-range"
+              scaleLabel={dictionary.editor.regular.scale}
+              paddingLabel={dictionary.editor.regular.padding}
+              scale={regularSettings.scale}
+              padding={regularSettings.padding}
+              onScaleChange={(value) => updateRegularSetting("scale", value)}
+              onPaddingChange={(value) => updateRegularSetting("padding", value)}
+            />
+
+            <fieldset>
+              <legend className="mb-2 text-sm font-medium text-ink">{dictionary.editor.regular.background}</legend>
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                <ColorField
+                  label={`${dictionary.editor.regular.heading} — ${dictionary.editor.regular.backgroundColor}`}
+                  value={regularSettings.background}
+                  disabled={regularSettings.transparent}
+                  onChange={(value) => updateRegularSetting("background", value)}
+                />
+                <CheckboxField label={dictionary.editor.regular.transparent} checked={regularSettings.transparent} onChange={(checked) => updateRegularSetting("transparent", checked)} />
+              </div>
+            </fieldset>
           </fieldset>
-        </fieldset>
-      </Reveal>
 
-      <Reveal delay={0.08} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:p-6">
-        <fieldset disabled={isGenerating} className="space-y-5 text-left disabled:opacity-60">
-          <legend className="mb-1 text-sm font-semibold text-zinc-950">{dictionary.editor.output.heading}</legend>
-          <div>
-            <label htmlFor="output-base-path" className="text-sm font-medium text-zinc-800">{dictionary.editor.output.basePath}</label>
-            <input
-              id="output-base-path"
-              type="text"
-              value={basePath}
-              aria-invalid={basePathInvalid}
-              aria-describedby={basePathInvalid ? "output-base-path-help output-base-path-error" : "output-base-path-help"}
-              onChange={(event) => { invalidateGeneration(); setBasePath(event.target.value); }}
-              className="mt-2 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-zinc-900"
-            />
-            <p id="output-base-path-help" className="mt-1.5 text-xs text-zinc-500">{dictionary.editor.output.basePathHelp}</p>
-            {basePathInvalid && <InlineAlert id="output-base-path-error" className="mt-1.5 text-xs">{dictionary.editor.output.basePathInvalid}</InlineAlert>}
-          </div>
+          <fieldset disabled={isGenerating} className="mt-7 min-w-0 border-t border-line pt-4 disabled:opacity-60">
+            <legend className="sr-only">{dictionary.editor.output.heading}</legend>
+            <Disclosure
+              id="output-settings"
+              label={dictionary.editor.output.heading}
+              status={basePath}
+              open={openSections.output}
+              onOpenChange={(open) => setSectionOpen("output", open)}
+              errorLabel={basePathInvalid || versionInvalid ? dictionary.editor.needsAttention : undefined}
+            >
+              <div className="space-y-5">
+                <TextField
+                  id="output-base-path"
+                  label={dictionary.editor.output.basePath}
+                  value={basePath}
+                  help={dictionary.editor.output.basePathHelp}
+                  invalid={basePathInvalid}
+                  invalidMessage={dictionary.editor.output.basePathInvalid}
+                  onChange={(value) => { invalidateGeneration(); setBasePath(value); }}
+                />
+                <TextField
+                  id="output-version"
+                  label={dictionary.editor.output.version}
+                  value={version}
+                  help={dictionary.editor.output.versionHelp}
+                  invalid={versionInvalid}
+                  invalidMessage={dictionary.editor.output.versionInvalid}
+                  onChange={(value) => { invalidateGeneration(); setVersion(value); }}
+                />
+                <div>
+                  <CheckboxField
+                    label={dictionary.editor.output.skipMetadataInjection}
+                    checked={skipMetadataInjection}
+                    onChange={(checked) => { invalidateGeneration(); setSkipMetadataInjection(checked); }}
+                  />
+                  <p className="mt-1.5 text-xs leading-5 text-muted">{dictionary.editor.output.skipMetadataInjectionHelp}</p>
+                </div>
+              </div>
+            </Disclosure>
+          </fieldset>
+        </div>
 
-          <div>
-            <label htmlFor="output-version" className="text-sm font-medium text-zinc-800">{dictionary.editor.output.version}</label>
-            <input
-              id="output-version"
-              type="text"
-              value={version}
-              aria-invalid={versionInvalid}
-              aria-describedby={versionInvalid ? "output-version-help output-version-error" : "output-version-help"}
-              onChange={(event) => { invalidateGeneration(); setVersion(event.target.value); }}
-              className="mt-2 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-zinc-900"
-            />
-            <p id="output-version-help" className="mt-1.5 text-xs text-zinc-500">{dictionary.editor.output.versionHelp}</p>
-            {versionInvalid && <InlineAlert id="output-version-error" className="mt-1.5 text-xs">{dictionary.editor.output.versionInvalid}</InlineAlert>}
-          </div>
-
-          <div>
-            <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-zinc-700">
-              <input type="checkbox" checked={skipMetadataInjection} onChange={(event) => { invalidateGeneration(); setSkipMetadataInjection(event.target.checked); }} className="size-4 rounded border-zinc-300 accent-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-900" />
-              {dictionary.editor.output.skipMetadataInjection}
-            </label>
-            <p className="mt-1.5 text-xs leading-5 text-zinc-500">{dictionary.editor.output.skipMetadataInjectionHelp}</p>
-          </div>
-        </fieldset>
-
-        <div className="mt-8 border-t border-zinc-200 pt-8 text-center">
+        <div className="rounded-b-lg border-t border-line bg-surface p-5 sm:px-6 lg:sticky lg:bottom-0">
           <button
             type="button"
             aria-disabled={isGenerating || appNameInvalid || manifestNameInvalid || manifestShortNameInvalid || basePathInvalid || versionInvalid}
@@ -369,55 +413,29 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
             onClick={() => {
               if (!isGenerating) handleGenerate();
             }}
-            className={`inline-flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-950 px-4 py-3 text-sm font-semibold text-white shadow-sm outline-none transition-colors hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 ${isGenerating ? "cursor-not-allowed bg-zinc-700 hover:bg-zinc-700" : ""}`}
+            className={`w-full ${buttonClass("primary", "lg")} ${isGenerating ? "cursor-wait opacity-80" : ""}`}
           >
-            <AnimatePresence initial={false}>
-              {isGenerating && (
-                <motion.span key="spinner" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" aria-hidden="true" />
-              )}
-            </AnimatePresence>
+            {isGenerating && <PixelLoader />}
             {isGenerating ? dictionary.editor.generating : dictionary.editor.generate}
           </button>
           <p aria-live="polite" className="sr-only">{isGenerating ? dictionary.generation.pendingAnnouncement : ""}</p>
-          <p className="mt-3 text-xs text-zinc-500">{dictionary.editor.exportNote}</p>
-
-          {generation.status === "error" && (
-            <InlineAlert className="mt-3 text-sm">{generation.message}</InlineAlert>
-          )}
-
+          <p className="mt-3 text-xs leading-5 text-muted">{dictionary.editor.exportNote}</p>
+          {generation.status === "error" && <InlineAlert className="mt-3 text-sm">{generation.message}</InlineAlert>}
         </div>
       </Reveal>
-      </div>
 
-      <Reveal delay={0.06} className="min-w-0">
-        <div className="mb-5">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">{dictionary.editor.liveOutput}</p>
-          <h2 className="mt-1 text-lg font-semibold tracking-tight text-zinc-950">{dictionary.editor.previews}</h2>
-        </div>
+      <Reveal delay={0.08} className="min-w-0">
+        <h2 className="sr-only">{dictionary.editor.previews}</h2>
         <PreviewGrid
           regular={regularVariant}
           dark={darkVariant}
-          darkControls={{
-            copy: dictionary.editor.dark,
-            role: dark,
-            disabled: isGenerating,
-            invalidTypeMessage: dictionary.upload.invalidType,
-            tooLargeMessage: dictionary.upload.tooLarge,
-            onSelectDedicated: darkHandlers.onSelectDedicated,
-            onRevert: darkHandlers.onRevert,
-            onSettingsChange: darkHandlers.onSettingsChange,
-          }}
+          darkCopy={dictionary.editor.dark}
+          darkControls={roleControls("dark", dark, darkHandlers)}
           apple={{
             ...appleVariant,
             appName,
             copy: dictionary.editor.apple,
-            role: appleIcon,
-            disabled: isGenerating,
-            invalidTypeMessage: dictionary.upload.invalidType,
-            tooLargeMessage: dictionary.upload.tooLarge,
-            onSelectDedicated: appleHandlers.onSelectDedicated,
-            onRevert: appleHandlers.onRevert,
-            onSettingsChange: appleHandlers.onSettingsChange,
+            controls: roleControls("apple", appleIcon, appleHandlers, appNameInvalid),
             onAppNameChange: (value) => { invalidateGeneration(); setAppName(value); },
             appNameTooLong: appNameInvalid,
           }}
@@ -428,13 +446,7 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
             backgroundColor: manifestBackgroundColor,
             themeColor: manifestThemeColor,
             copy: dictionary.editor.manifest,
-            role: manifestIcon,
-            disabled: isGenerating,
-            invalidTypeMessage: dictionary.upload.invalidType,
-            tooLargeMessage: dictionary.upload.tooLarge,
-            onSelectDedicated: manifestHandlers.onSelectDedicated,
-            onRevert: manifestHandlers.onRevert,
-            onSettingsChange: manifestHandlers.onSettingsChange,
+            controls: roleControls("manifest", manifestIcon, manifestHandlers, manifestNameInvalid || manifestShortNameInvalid),
             onNameChange: (value) => { invalidateGeneration(); setManifestName(value); },
             onShortNameChange: (value) => { invalidateGeneration(); setManifestShortName(value); },
             onBackgroundColorChange: (value) => { invalidateGeneration(); setManifestBackgroundColor(value); },
@@ -446,6 +458,5 @@ export function EditorShell({ locale, dictionary }: EditorShellProps) {
         />
       </Reveal>
     </section>
-    </MotionConfig>
   );
 }
